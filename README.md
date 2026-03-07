@@ -1,12 +1,17 @@
 # APB RichText
 
-**APB RichText** is a lightweight, dependency-free JavaScript rich text editor that can convert any HTML element into an editable rich text field with formatting tools, character limits, and intelligent paste sanitization.
+![License](https://img.shields.io/badge/license-MIT-green)
+![JavaScript](https://img.shields.io/badge/javascript-vanilla-yellow)
+![Size](https://img.shields.io/badge/size-lightweight-blue)
+![Status](https://img.shields.io/badge/status-active-success)
 
-It is designed to be simple, extensible, and easy to integrate into existing HTML forms without heavy frameworks.
+**APB RichText** is a lightweight dependency-free JavaScript rich text editor that converts any HTML element into a fully functional editor with formatting tools, character limits, and intelligent paste sanitization.
+
+Designed to be simple, flexible, and easy to integrate into existing HTML forms.
 
 ---
 
-## Features
+# Features
 
 * Lightweight pure JavaScript (no dependencies)
 * Automatic conversion of elements into rich text editors
@@ -19,28 +24,18 @@ It is designed to be simple, extensible, and easy to integrate into existing HTM
   * Unordered lists
   * Indent / Outdent
 * Character limit with live counter
-* Automatic hidden input field for form submission
+* Hidden input field for form submission
 * Word / Google Docs paste detection
 * Built-in sanitization for pasted content
 * Developer-defined custom paste sanitizer
 * Automatic DOM detection for dynamically added editors
-* Toolbar styling support (Bootstrap, Tailwind etc.)
-
----
-
-## Demo
-
-```html
-<p class="apb-richtext"></p>
-
-<script src="apb-richtext.js"></script>
-```
+* Custom toolbar button styling
 
 ---
 
 # Installation
 
-### Option 1 — Download
+## Option 1 — Download
 
 Download `apb-richtext.js` and include it in your page.
 
@@ -50,7 +45,7 @@ Download `apb-richtext.js` and include it in your page.
 
 ---
 
-### Option 2 — Clone Repository
+## Option 2 — Git Clone
 
 ```bash
 git clone https://github.com/skgchaudhary/apb-richtext.git
@@ -58,24 +53,32 @@ git clone https://github.com/skgchaudhary/apb-richtext.git
 
 ---
 
+## Option 3 — CDN
+
+```html
+<script src="https://cdn.jsdelivr.net/gh/skgchaudhary/apb-richtext/src/apb-richtext/apb-richtext.js"></script>
+```
+
+---
+
 # Basic Usage
 
-Add the class **apb-richtext** to any element.
+Add the class `apb-richtext` to any element.
 
 ```html
 <p class="apb-richtext"></p>
 ```
 
-The script will automatically convert it into a rich text editor.
+The script automatically converts it into a rich text editor.
 
 ---
 
 # Form Example
 
 ```html
-<form method="post">
+<form>
 
-<p 
+<p
  class="apb-richtext"
  name="description"
  apb-charlimit="500">
@@ -92,11 +95,9 @@ The editor automatically creates a hidden input field so the HTML content is sub
 
 ---
 
-# Configuration Options
+# Configuration
 
 ## Character Limit
-
-Limit the number of characters allowed.
 
 ```html
 <p class="apb-richtext" apb-charlimit="300"></p>
@@ -106,35 +107,37 @@ Limit the number of characters allowed.
 
 ## Toolbar Button Styling
 
-You can apply classes to toolbar buttons.
-
-Works well with frameworks like **Bootstrap** or **Tailwind**.
+Apply CSS framework classes to toolbar buttons.
 
 ```html
-<p 
+<p
  class="apb-richtext"
  apb-btn-format-class="btn btn-sm btn-outline-secondary">
 </p>
 ```
 
+Works well with:
+
+* Bootstrap
+* Tailwind
+* Custom CSS
+
 ---
 
 # Custom Paste Sanitization
 
-Developers can define their own sanitization logic for pasted content.
+Developers can define their own paste sanitization function.
 
-### HTML
+## HTML
 
 ```html
-<p 
+<p
  class="apb-richtext"
  apb-on-paste-sanity="mySanitizeFunction">
 </p>
 ```
 
----
-
-### JavaScript
+## JavaScript
 
 ```javascript
 function mySanitizeFunction(html, element, pasteType){
@@ -150,7 +153,7 @@ function mySanitizeFunction(html, element, pasteType){
 }
 ```
 
-Parameters passed to the function:
+### Parameters
 
 | Parameter | Description         |
 | --------- | ------------------- |
@@ -162,7 +165,7 @@ Parameters passed to the function:
 
 # Automatic Paste Source Detection
 
-The editor automatically detects the source of pasted content and applies appropriate cleaning.
+The editor detects the source of pasted content and sanitizes accordingly.
 
 Supported detection:
 
@@ -182,48 +185,57 @@ The editor automatically removes:
 * `<script>` tags
 * inline JavaScript events (`onclick`, etc.)
 * unsafe inline styles
-* Word / Google Docs formatting noise
+* Word formatting noise
+* Google Docs metadata
 
 ---
 
 # Styling the Editor
 
-You can customize the editor appearance using CSS.
-
-Example:
+Example CSS:
 
 ```css
-.apb-richtext {
- border: 1px solid #ccc;
- padding: 8px;
- border-radius: 4px;
+.apb-richtext{
+ border:1px solid #ccc;
+ padding:8px;
+ border-radius:4px;
 }
 
-.apb-richtext-toolbar button {
- cursor: pointer;
+.apb-richtext-toolbar button{
+ cursor:pointer;
 }
 ```
 
 ---
 
-# Example Full Setup
+# Demo Page
 
-```html
-<p
- class="apb-richtext"
- apb-charlimit="500"
- apb-btn-format-class="btn btn-sm btn-outline-secondary"
- apb-on-paste-sanity="cleanPaste">
-</p>
+Open the included demo file:
 
-<script src="apb-richtext.js"></script>
+```
+demo.html
+```
 
-<script>
-function cleanPaste(html){
-    html = html.replace(/<img[^>]*>/gi,"");
-    return html;
-}
-</script>
+It demonstrates:
+
+* the editor
+* character limits
+* custom paste sanitization
+
+---
+
+# Project Structure
+
+```
+apb-richtext
+│
+├── src
+│   └── apb-richtext
+│        └── apb-richtext.js
+│
+├── demo.html
+├── README.md
+└── LICENSE
 ```
 
 ---
@@ -239,30 +251,16 @@ Works in all modern browsers:
 
 ---
 
-# Project Structure
-
-```
-apb-richtext
-│
-├── src
-│   └── apb-richtext.js
-│
-├── README.md
-└── LICENSE
-```
-
----
-
 # Roadmap
 
-Future improvements planned:
+Planned improvements:
 
-* Replace deprecated `execCommand` API
+* Replace deprecated `execCommand`
 * Placeholder support
 * Additional formatting options
 * Image paste support
-* NPM package support
-* CDN distribution
+* NPM package
+* CDN distribution improvements
 
 ---
 
@@ -278,7 +276,9 @@ Contributions are welcome.
 
 # License
 
-MIT License
+This project is licensed under the **MIT License**.
+
+See the `LICENSE` file for details.
 
 ---
 
