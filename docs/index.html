@@ -107,6 +107,14 @@
 	.playground pre { margin: 0; height: 100%; min-height: 200px; white-space: pre-wrap; word-break: break-word; }
 	.playground .label { font-size: 13px; font-weight: 600; color: var(--ink-2); margin-bottom: 6px; }
 
+	/* About the developer */
+	.dev-card { display: flex; gap: 22px; align-items: flex-start; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 24px; margin-top: 18px; }
+	.dev-card .avatar { flex: none; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 22px; color: #fff; background: linear-gradient(135deg, #2563eb, #7c3aed); }
+	.dev-card h3 { margin: 2px 0 6px; }
+	.dev-card p { color: var(--muted); max-width: 680px; }
+	.dev-card .actions { margin-top: 16px; }
+	@media (max-width: 560px) { .dev-card { flex-direction: column; } }
+
 	/* Dark theme for the live editor, using the same class overrides the Styling section documents. */
 	.playground .apb-richtext-toolbar button { background: var(--raised); border-color: var(--line-strong); color: var(--ink-2); }
 	.playground .apb-richtext-toolbar button:where(:hover:not(:disabled)) { background: #243149; }
@@ -163,6 +171,7 @@
 		<a href="#php">Server side (PHP)</a>
 		<a href="#accessibility">Accessibility and security</a>
 		<a href="#upgrading">Upgrading from v1</a>
+		<a href="#developer">About the developer</a>
 	</div>
 </nav>
 
@@ -737,6 +746,21 @@ docker run --rm -p 8080:80 -v "$(pwd)/src:/var/www/html" apb-richtext</code></pr
 	<p>The full list is in <a href="https://github.com/skgchaudhary/apb-richtext/blob/main/CHANGELOG.md">CHANGELOG.md</a>.</p>
 </section>
 
+<section id="developer">
+	<h2>About the developer</h2>
+	<div class="dev-card">
+		<div class="avatar" aria-hidden="true">SC</div>
+		<div>
+			<h3>Suneet Chaudhary</h3>
+			<p>APB RichText is designed, built and maintained by Suneet Chaudhary, to give every application the same rich-text field and the same clean HTML. Questions, ideas and contributions are welcome.</p>
+			<div class="actions">
+				<a class="btn primary" href="https://www.linkedin.com/in/suneetchaudhary/" rel="noopener">Connect on LinkedIn</a>
+				<a class="btn" href="https://github.com/skgchaudhary" rel="noopener">GitHub profile</a>
+			</div>
+		</div>
+	</div>
+</section>
+
 </main>
 </div>
 
@@ -778,6 +802,8 @@ docker run --rm -p 8080:80 -v "$(pwd)/src:/var/www/html" apb-richtext</code></pr
 		var current = sections[0];
 		var line = window.innerHeight * 0.3;
 		sections.forEach(function (s) { if (s.getBoundingClientRect().top <= line) current = s; });
+		// The last sections are too short to reach the line: at the bottom, the last one is current.
+		if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) current = sections[sections.length - 1];
 		links.forEach(function (a) { a.classList.toggle('active', !!current && a.getAttribute('href') === '#' + current.id); });
 	}
 	function schedule() { if (!pending) { pending = true; requestAnimationFrame(highlight); } }
