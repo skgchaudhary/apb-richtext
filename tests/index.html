@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APB RichText tests</title>
+<script>
+	window.APBRichTextConfig = {
+		buttons: {
+			underline: { label: 'Souligner', icon: '<span class="u-icon">U</span>', className: 'u-custom' },
+			stamp: {
+				label: 'Insert stamp',
+				icon: '★',
+				action: function (editor) { document.execCommand('insertText', false, '[stamp]'); },
+				isActive: function (editor) { return editor.getText().indexOf('[stamp]') !== -1; }
+			}
+		}
+	};
+</script>
+<script src="../src/apb-richtext/apb-richtext.js"></script>
+<style>
+	body { font: 14px/1.5 system-ui, sans-serif; max-width: 960px; margin: 24px auto; padding: 0 16px; color: #1d2939; }
+	#summary { font-size: 18px; font-weight: 600; margin-bottom: 16px; }
+	#summary.pass { color: #067647; }
+	#summary.fail { color: #b42318; }
+	#results { list-style: none; padding: 0; }
+	#results li { padding: 4px 8px; border-bottom: 1px solid #eaecf0; }
+	#results li.fail { background: #fef3f2; color: #b42318; }
+	#results li pre { margin: 4px 0 0; white-space: pre-wrap; font-size: 12px; }
+	#fixtures { position: absolute; left: -10000px; top: 0; width: 600px; }
+	/* Class rules of the page's own: they must override the built-in button styles. */
+	.x-btn { background-color: rgb(0, 128, 0); }
+	.apb-richtext-italic { background-color: rgb(0, 0, 255); }
+</style>
+</head>
+<body>
+
+<h1>APB RichText tests</h1>
+<p>Open this page in a browser. Every test runs automatically; results are also exposed as <code>window.__apbTestResults</code>.</p>
+<div id="summary">Running…</div>
+<ul id="results"></ul>
+
+<div id="fixtures">
+	<form id="form-a">
+		<label for="product-description">Product description</label>
+		<textarea class="apb-richtext" id="product-description" name="product-description" apb-charlimit="20" placeholder="Describe it"></textarea>
+		<p class="apb-richtext" name="notes"></p>
+		<textarea class="apb-richtext" id="preset-field" name="preset-field" apb-preset="<b>Preset</b> wins">ignored</textarea>
+		<textarea class="apb-richtext" id="value-field" name="value-field">&lt;i&gt;From value&lt;/i&gt;</textarea>
+		<textarea class="apb-richtext" id="max-field" name="max-field" maxlength="50"></textarea>
+		<textarea class="apb-richtext" id="unlimited" name="unlimited" apb-charlimit="none"></textarea>
+		<div class="apb-richtext" id="data-attrs" data-apb-charlimit="5" data-apb-toolbar="bold|italic" data-apb-counter="remaining">Hi</div>
+		<button type="submit" class="apb-submit" id="submit-a">Save A</button>
+	</form>
+	<form id="form-b">
+		<textarea class="apb-richtext" id="b-field" name="b-field"></textarea>
+		<button type="submit" class="apb-submit" id="submit-b">Save B</button>
+		<button type="submit" class="apb-submit" id="submit-b-app" disabled>App-disabled</button>
+	</form>
+	<form id="form-c">
+		<textarea class="apb-richtext" id="toolbar-field" name="toolbar-field" apb-toolbar="bold strike | ul ol | clear undo redo" apb-btn-format-class="x-btn x-small"></textarea>
+		<textarea class="apb-richtext" id="no-toolbar" name="no-toolbar" apb-toolbar="none" apb-counter="none"></textarea>
+		<textarea class="apb-richtext" id="ro-field" name="ro-field" readonly>Read only</textarea>
+		<textarea class="apb-richtext" id="dis-field" name="dis-field" disabled>Disabled</textarea>
+		<textarea class="apb-richtext" id="paste-field" name="paste-field" apb-on-paste-sanity="Fixtures.onPaste"></textarea>
+		<textarea class="apb-richtext" id="reset-field" name="reset-field">&lt;b&gt;Original&lt;/b&gt;</textarea>
+		<textarea class="apb-richtext" id="custom-field" name="custom-field" apb-toolbar="bold underline stamp" apb-charlimit="10" apb-counter-format="Fixtures.counter"></textarea>
+	</form>
+	<div id="dynamic-host"></div>
+</div>
+
+<script>
+	window.Fixtures = {
+		calls: [],
+		onPaste: function (html, element, type) {
+			Fixtures.calls.push({ html: html, id: element.id, type: type });
+			return html.replace(/SECRET/g, '[hidden]');
+		},
+		counter: function (state, editor) {
+			return state.length + '/' + state.limit + (state.overLimit ? ' !' : '');
+		}
+	};
+
+	const tests = [];
+	function test(name, fn) { tests.push({ name: name, fn: fn }); }
+	function eq(actual, expected, message) {
+		if (actual !== expected) throw new Error((message ? message + '\n' : '') + 'expected: ' + JSON.stringify(expected) + '\nactual:   ' + JSON.stringify(actual));
+	}
+	function ok(value, message) { if (!value) throw new Error(message || 'expected a truthy value'); }
+	const tick = (ms) => new Promise((r) => setTimeout(r, ms || 0));
+	const $ = (id) => document.getElementById(id);
+	const ed = (key) => APBRichText.get(key);
+	function typeInto(editor, text) {
+		editor.focus();
+		document.execCommand('insertText', false, text);
+	}
+	function selectAll(editor) {
+		editor.focus();
+		const range = document.createRange();
+		range.selectNodeContents(editor.element);
+		const sel = getSelection();
+		sel.removeAllRanges();
+		sel.addRange(range);
+	}
+	function paste(editor, data) {
+		editor.focus();
+		const dt = new DataTransfer();
+		Object.keys(data).forEach((type) => dt.setData(type, data[type]));
+		editor.element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+	}
+	const S = (html) => APBRichText.sanitize(html);
+
+	/* ---------------- Sanitizer ---------------- */
+
+	test('sanitize: removes scripts, handlers and javascript: links', () => {
+		eq(S('<p onclick="x()">Hi<script>alert(1)<\/script></p>'), '<p>Hi</p>');
+		eq(S('<img src=x onerror=alert(1)>text'), 'text');
+		eq(S('<a href="javascript:alert(1)">link</a>'), 'link');
+		eq(S('<a href=" java\tscript:alert(1)">link</a>'), 'link');
+		eq(S('<a href="https://example.com" target="_blank" onclick="x">ok</a>'), '<a href="https://example.com">ok</a>');
+		eq(S('<a href="mailto:a@b.c">m</a>'), '<a href="mailto:a@b.c">m</a>');
+		eq(S('<iframe src="x"></iframe><style>p{}</style>after'), 'after');
+	});
+
+	test('sanitize: keeps the editor formatting set', () => {
+		const html = '<p><b>b</b> <i>i</i> <u>u</u> <strong>s</strong> <em>e</em></p><ul><li>one</li></ul><ol start="3"><li>two</li></ol><blockquote>q</blockquote>';
+		eq(S(html), html);
+	});
+
+	test('sanitize: strips classes, ids and inline styles', () => {
+		eq(S('<p class="x" id="y" style="color:red">t</p>'), '<p>t</p>');
+	});
+
+	test('sanitize: converts CSS formatting to tags', () => {
+		eq(S('<span style="font-weight:700">B</span>'), '<b>B</b>');
+		eq(S('<span style="font-style:italic">I</span>'), '<i>I</i>');
+		eq(S('<span style="text-decoration:underline">U</span>'), '<u>U</u>');
+		eq(S('<span style="text-decoration: line-through">S</span>'), '<s>S</s>');
+		eq(S('<span style="vertical-align:super">2</span>'), '<sup>2</sup>');
+	});
+
+	test('sanitize: Google Docs normal-weight wrapper does not make everything bold', () => {
+		const gdocs = '<meta charset="utf-8"><b style="font-weight:normal;" id="docs-internal-guid-1"><p dir="ltr" style="line-height:1.38"><span style="font-weight:400">Plain </span><span style="font-weight:700">Bold</span></p></b>';
+		eq(APBRichText.detectPasteType(gdocs), 'googledocs');
+		eq(S(gdocs), '<p>Plain <b>Bold</b></p>');
+	});
+
+	test('sanitize: Word lists become real nested lists', () => {
+		const word = '<html xmlns:o="urn:schemas-microsoft-com:office:office"><body>' +
+			'<p class=MsoListParagraphCxSpFirst style="text-indent:-.25in;mso-list:l0 level1 lfo1"><![if !supportLists]><span style="mso-list:Ignore">1.<span>&nbsp;&nbsp;</span></span><![endif]>First</p>\n' +
+			'<p class=MsoListParagraphCxSpMiddle style="mso-list:l0 level2 lfo1"><span style="mso-list:Ignore">o&nbsp;&nbsp;</span>Nested</p>\n' +
+			'<p class=MsoListParagraphCxSpLast style="mso-list:l0 level1 lfo1"><span style="mso-list:Ignore">2.&nbsp;</span>Second</p>\n' +
+			'<p class=MsoNormal>After<o:p></o:p></p></body></html>';
+		eq(APBRichText.detectPasteType(word), 'msword');
+		eq(S(word), '<ol><li>First<ul><li>Nested</li></ul></li><li>Second</li></ol><p>After</p>');
+	});
+
+	test('sanitize: Word list markers inside <![if !supportLists]> without mso-list:Ignore', () => {
+		const word = '<p class=MsoListParagraphCxSpFirst style="mso-list:l0 level1 lfo1"><![if !supportLists]><span style="font-family:Symbol">·<span style="font:7.0pt">&nbsp;&nbsp;</span></span><![endif]>Weigh</p>' +
+			'<p class=MsoListParagraphCxSpLast style="mso-list:l0 level1 lfo1"><![if !supportLists]><span>2.<span>&nbsp;</span></span><![endif]>Print</p>';
+		eq(S(word), '<ul><li>Weigh</li><li>Print</li></ul>');
+	});
+
+	test('sanitize: headings, tables and images', () => {
+		eq(S('<h2>Title</h2>'), '<p><b>Title</b></p>');
+		eq(S('<table><tr><td>a</td><td>b</td></tr><tr><td>c</td></tr></table>'), '<div>a b</div><div>c</div>');
+		eq(S('<p>x<img src="a.png">y</p>'), '<p>xy</p>');
+	});
+
+	test('normalize: loose first line, lists in paragraphs, nested lists', () => {
+		eq(S('Line one<p>Line two</p>'), '<p>Line one</p><p>Line two</p>');
+		eq(S('Just one line <b>bold</b>'), 'Just one line <b>bold</b>', 'single-line content is not wrapped');
+		eq(S('<ul><li>A</li><ul><li>B</li></ul></ul>'), '<ul><li>A<ul><li>B</li></ul></li></ul>');
+		// <p><ul> cannot be written as HTML (the parser closes the <p>), so build it in the DOM.
+		const e = ed('unlimited');
+		e.element.innerHTML = '';
+		const p = document.createElement('p');
+		p.appendChild(document.createElement('ul')).appendChild(document.createElement('li')).textContent = 'Item';
+		e.element.append('Intro', p);
+		eq(e.getHTML(), '<p>Intro</p><ul><li>Item</li></ul>');
+		e.clear();
+	});
+
+	test('sanitize: empty content becomes an empty string', () => {
+		eq(S('<p><br></p>'), '');
+		eq(S('<p>&nbsp;</p>'), '');
+		eq(S('   '), '');
+		eq(S(null), '');
+	});
+
+	test('sanitize: removes whitespace from source formatting', () => {
+		eq(S('<ul>\n  <li>a</li>\n  <li>b</li>\n</ul>'), '<ul><li>a</li><li>b</li></ul>');
+		eq(S('<b>one</b> <i>two</i>'), '<b>one</b> <i>two</i>');
+	});
+
+	/* ---------------- Initialisation ---------------- */
+
+	test('init: hidden input keeps the full name and id (hyphens included)', () => {
+		const input = document.querySelector('#form-a input[type=hidden][name="product-description"]');
+		ok(input, 'hidden input named product-description exists');
+		eq(input.id, 'product-description');
+		ok($('edit-product-description'), 'editor has id edit-product-description');
+	});
+
+	test('init: <p name="..."> submits under its name', () => {
+		ok(document.querySelector('input[type=hidden][name="notes"]'), 'hidden input named notes exists');
+		eq(ed('notes').limit, 1000, 'default limit applies to <p> editors too');
+	});
+
+	test('init: editor is a div with ARIA roles', () => {
+		const el = ed('product-description').element;
+		eq(el.nodeName, 'DIV');
+		eq(el.getAttribute('contenteditable'), 'true');
+		eq(el.getAttribute('role'), 'textbox');
+		eq(el.getAttribute('aria-describedby'), 'edit-product-description-charcount');
+		eq(el.getAttribute('aria-labelledby'), document.querySelector('label[for="product-description"]').id);
+		eq(el.getAttribute('data-apb-placeholder'), 'Describe it');
+	});
+
+	test('init: initial content from apb-preset, then the textarea value', () => {
+		eq(ed('preset-field').getHTML(), '<b>Preset</b> wins');
+		eq(ed('value-field').getHTML(), '<i>From value</i>');
+		eq($('value-field').value, '<i>From value</i>', 'hidden input starts with the content');
+	});
+
+	test('init: limit from apb-charlimit, maxlength, "none" and data-apb-*', () => {
+		eq(ed('product-description').limit, 20);
+		eq(ed('max-field').limit, 50);
+		eq(ed('unlimited').limit, null);
+		eq(ed('data-attrs').limit, 5);
+	});
+
+	test('init: get() accepts ids, editor ids, names and elements', () => {
+		const e = ed('product-description');
+		eq(APBRichText.get('edit-product-description'), e);
+		eq(APBRichText.get(e.input), e);
+		eq(APBRichText.get(e.element), e);
+		eq(APBRichText.get(e.toolbar.firstChild), e);
+		eq(APBRichText.get('does-not-exist'), null);
+	});
+
+	test('init: calling init() again creates nothing new', () => {
+		const before = APBRichText.getAll().length;
+		eq(APBRichText.init().length, 0);
+		eq(APBRichText.getAll().length, before);
+	});
+
+	/* ---------------- Toolbar ---------------- */
+
+	test('toolbar: default buttons in order with labels', () => {
+		const names = Array.from(ed('notes').toolbar.querySelectorAll('button')).map((b) => b.getAttribute('data-apb-command'));
+		eq(names.join(','), 'bold,italic,underline,unorderedlist,orderedlist,indent,outdent');
+		const bold = ed('notes').toolbar.querySelector('.apb-richtext-bold');
+		eq(bold.type, 'button');
+		eq(bold.getAttribute('aria-label'), 'Bold');
+		ok(bold.querySelector('svg'), 'inline SVG icon');
+	});
+
+	test('styles: page button rules do not leak in, class rules override', () => {
+		const bg = (el) => getComputedStyle(el).backgroundColor;
+		// A page-wide element rule, as in Bootstrap's reboot.
+		const style = document.createElement('style');
+		style.textContent = 'button { color: rgb(255, 0, 0); }';
+		document.head.appendChild(style);
+		const bold = ed('notes').toolbar.querySelector('.apb-richtext-bold');
+		const color = getComputedStyle(bold).color;
+		style.remove();
+		ok(color !== 'rgb(255, 0, 0)', 'a global button {} rule does not restyle toolbar buttons');
+		eq(bg(ed('toolbar-field').toolbar.querySelector('.apb-richtext-strikethrough')), 'rgb(0, 128, 0)', 'apb-btn-format-class rule wins');
+		eq(bg(ed('notes').toolbar.querySelector('.apb-richtext-italic')), 'rgb(0, 0, 255)', 'per-button class rule wins');
+	});
+
+	test('toolbar: apb-toolbar picks buttons, aliases and separators', () => {
+		const tb = ed('toolbar-field').toolbar;
+		const items = Array.from(tb.children).map((c) => c.getAttribute('data-apb-command') || '|');
+		eq(items.join(','), 'bold,strikethrough,|,unorderedlist,orderedlist,|,clear,undo,redo');
+		ok(tb.querySelector('.apb-richtext-bold').classList.contains('x-btn'), 'apb-btn-format-class applied');
+		eq(Array.from(ed('data-attrs').toolbar.children).map((c) => c.getAttribute('data-apb-command') || '|').join(','), 'bold,|,italic');
+		eq(ed('no-toolbar').toolbar, null);
+		ok(ed('no-toolbar').counter.hidden, 'apb-counter="none" hides the counter');
+	});
+
+	test('toolbar: bold button updates the hidden input and pressed state', async () => {
+		const e = ed('notes');
+		e.clear();
+		typeInto(e, 'Hello');
+		selectAll(e);
+		e.toolbar.querySelector('.apb-richtext-bold').click();
+		eq(e.getHTML(), '<b>Hello</b>');
+		eq(e.input.value, '<b>Hello</b>', 'hidden input synced after a toolbar click');
+		await tick(20);
+		eq(e.toolbar.querySelector('.apb-richtext-bold').getAttribute('aria-pressed'), 'true');
+	});
+
+	test('toolbar: buttons act on their own editor only', () => {
+		const a = ed('notes');
+		const b = ed('max-field');
+		a.setHTML('A text');
+		b.setHTML('B text');
+		selectAll(a);
+		b.toolbar.querySelector('.apb-richtext-italic').click();
+		eq(a.getHTML(), 'A text', 'editor A untouched');
+		ok(/<i>/.test(b.getHTML()) || b.getHTML() === 'B text', 'command ran in editor B');
+	});
+
+	/* ---------------- Sync, events, counter ---------------- */
+
+	test('sync: typing updates the hidden input and fires events', () => {
+		const e = ed('unlimited');
+		e.clear();
+		let changeDetail = null;
+		let inputEvents = 0;
+		const onChange = (ev) => { changeDetail = ev.detail; };
+		const onInput = () => { inputEvents++; };
+		e.element.addEventListener('apb-richtext-change', onChange);
+		e.input.addEventListener('input', onInput);
+		typeInto(e, 'abc');
+		e.element.removeEventListener('apb-richtext-change', onChange);
+		e.input.removeEventListener('input', onInput);
+		eq(e.input.value, 'abc');
+		ok(changeDetail, 'apb-richtext-change fired');
+		eq(changeDetail.length, 3);
+		eq(changeDetail.editor, e);
+		ok(inputEvents > 0, 'input event fired on the hidden input');
+	});
+
+	test('counter: full format, then remaining format', () => {
+		const e = ed('product-description');
+		e.setHTML('Hello');
+		eq(e.counter.textContent, '15 remaining | text:5 | html:5');
+		e.setHTML('<b>Hello</b>');
+		eq(e.counter.textContent, '15 remaining | text:5 | html:12');
+		const d = ed('data-attrs');
+		d.setHTML('Hi');
+		eq(d.counter.textContent, '3 characters remaining');
+		d.setHTML('Too long');
+		eq(d.counter.textContent, '3 characters over the limit');
+		d.setHTML('Hi');
+	});
+
+	test('counter: line breaks count once, empty editor is 0', () => {
+		const e = ed('unlimited');
+		e.setHTML('<p>ab</p><p>cd</p>');
+		eq(e.getText(), 'ab\ncd');
+		e.setHTML('<p><br></p>');
+		eq(e.getState().length, 0);
+		eq(e.input.value, '');
+		ok(e.element.classList.contains('apb-richtext-empty'), 'empty class for the placeholder');
+	});
+
+	/* ---------------- Limits and submit buttons ---------------- */
+
+	test('limit: only the submit button of the same form is disabled', () => {
+		const e = ed('product-description');
+		e.setHTML('This text is longer than twenty characters');
+		ok(e.isOverLimit(), 'over limit');
+		ok(e.wrapper.classList.contains('apb-richtext-over-limit'), 'wrapper flagged');
+		eq(e.element.getAttribute('aria-invalid'), 'true');
+		eq(e.counter.textContent, '22 exceeded | text:42 | html:42');
+		ok($('submit-a').disabled, 'form A submit disabled');
+		ok(!$('submit-b').disabled, 'form B submit still enabled');
+	});
+
+	test('limit: another editor within its limit does not re-enable the button', () => {
+		ed('notes').setHTML('fine');
+		ok($('submit-a').disabled, 'still disabled while product-description is over');
+		ed('product-description').setHTML('short');
+		ok(!$('submit-a').disabled, 're-enabled once every editor is within its limit');
+	});
+
+	test('limit: a button the app disabled is never re-enabled', () => {
+		const e = ed('b-field');
+		e.limit = 3;
+		e.setHTML('too long');
+		e.setHTML('ok');
+		e.limit = 1000;
+		ok($('submit-b-app').disabled, 'app-disabled button stays disabled');
+		ok(!$('submit-b').disabled);
+	});
+
+	/* ---------------- Paste ---------------- */
+
+	test('paste: plain text is inserted as text, never as HTML', async () => {
+		const e = ed('unlimited');
+		e.clear();
+		window.__apbXss = 0;
+		paste(e, { 'text/plain': '<img src=x onerror="window.__apbXss=1">\nline 2' });
+		await tick(50);
+		eq(window.__apbXss, 0, 'no script ran');
+		eq(e.getText(), '<img src=x onerror="window.__apbXss=1">\nline 2');
+	});
+
+	test('paste: Word HTML is cleaned and the callback receives (html, element, type)', () => {
+		const e = ed('paste-field');
+		e.clear();
+		Fixtures.calls.length = 0;
+		paste(e, {
+			'text/html': '<html xmlns:o="urn:schemas-microsoft-com:office:office"><body><p class=MsoNormal style="color:red"><b>Bold</b> SECRET<o:p></o:p></p></body></html>',
+			'text/plain': 'Bold SECRET'
+		});
+		eq(Fixtures.calls.length, 1);
+		eq(Fixtures.calls[0].type, 'msword');
+		eq(Fixtures.calls[0].id, 'edit-paste-field');
+		eq(Fixtures.calls[0].html, '<p><b>Bold</b> SECRET</p>');
+		ok(/\[hidden\]/.test(e.getHTML()), 'callback result inserted');
+		ok(!/SECRET|style|class/.test(e.getHTML()), 'no Word markup left: ' + e.getHTML());
+	});
+
+	/* ---------------- Keyboard ---------------- */
+
+	test('keyboard: Tab indents, Esc then Tab is left to the browser', () => {
+		const e = ed('unlimited');
+		e.setHTML('<ul><li>one</li><li>two</li></ul>');
+		const li = e.element.querySelectorAll('li')[1];
+		e.focus();
+		const range = document.createRange();
+		range.selectNodeContents(li);
+		getSelection().removeAllRanges();
+		getSelection().addRange(range);
+		const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+		e.element.dispatchEvent(tab);
+		ok(tab.defaultPrevented, 'Tab captured for indenting');
+		ok(/<li>one<ul><li>two<\/li><\/ul><\/li>|<ul><li>two<\/li><\/ul>/.test(e.getHTML()), 'list item nested: ' + e.getHTML());
+		e.element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		e.element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }));
+		const tab2 = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true });
+		e.element.dispatchEvent(tab2);
+		ok(!tab2.defaultPrevented, 'Esc released the Tab key');
+	});
+
+	/* ---------------- Read-only, disabled ---------------- */
+
+	test('readonly and disabled', () => {
+		const ro = ed('ro-field');
+		eq(ro.element.getAttribute('contenteditable'), 'false');
+		eq(ro.element.getAttribute('aria-readonly'), 'true');
+		ok(ro.toolbar.querySelector('button').disabled, 'toolbar disabled');
+		ok(!ro.input.disabled, 'read-only value is still submitted');
+		const dis = ed('dis-field');
+		ok(dis.input.disabled, 'disabled value is not submitted');
+		eq(dis.exec('bold'), false);
+		dis.setDisabled(false);
+		eq(dis.element.getAttribute('contenteditable'), 'true');
+		ok(!dis.input.disabled);
+		dis.setDisabled(true);
+	});
+
+	/* ---------------- Forms ---------------- */
+
+	test('form: reset restores the initial content', async () => {
+		const e = ed('reset-field');
+		e.setHTML('Changed');
+		$('form-c').reset();
+		await tick(10);
+		eq(e.getHTML(), '<b>Original</b>');
+		eq(e.input.value, '<b>Original</b>');
+	});
+
+	test('form: FormData contains every editor under its name', () => {
+		const data = new FormData($('form-a'));
+		ok(data.has('product-description'));
+		ok(data.has('notes'));
+		ok(!new FormData($('form-c')).has('dis-field'), 'disabled editor not submitted');
+	});
+
+	/* ---------------- Dynamic editors ---------------- */
+
+	test('dynamic: editors added later are initialised once, and existing buttons still work', async () => {
+		const host = $('dynamic-host');
+		host.innerHTML = '<form><textarea class="apb-richtext" name="late-1"></textarea></form>';
+		await tick(10);
+		host.insertAdjacentHTML('beforeend', '<div><textarea class="apb-richtext" name="late-2"></textarea></div>');
+		await tick(10);
+		ok(ed('late-1') && ed('late-2'), 'both initialised (including one nested in a container)');
+		eq(host.querySelectorAll('.apb-richtext-toolbar').length, 2, 'one toolbar each');
+
+		// v1 bug: listeners were attached again on every scan, so a click toggled bold twice.
+		const e = ed('notes');
+		e.setHTML('Toggle');
+		selectAll(e);
+		e.toolbar.querySelector('.apb-richtext-bold').click();
+		eq(e.getHTML(), '<b>Toggle</b>');
+	});
+
+	test('dynamic: repeated names (items[]) get unique element ids', async () => {
+		$('dynamic-host').insertAdjacentHTML('beforeend', '<form id="rows"><textarea class="apb-richtext" name="items[]">a</textarea><textarea class="apb-richtext" name="items[]">b</textarea></form>');
+		await tick(10);
+		const editors = Array.from($('rows').querySelectorAll('.apb-richtext'));
+		eq(editors.length, 2);
+		ok(editors[0].id !== editors[1].id, 'ids differ: ' + editors[0].id + ' / ' + editors[1].id);
+		eq(new FormData($('rows')).getAll('items[]').join(','), 'a,b');
+	});
+
+	test('dynamic: a cloned editor row is rebuilt as an independent editor', async () => {
+		const original = ed('late-2');
+		original.setHTML('<b>Row</b>');
+		const clone = original.wrapper.cloneNode(true);
+		clone.querySelector('input[type=hidden]').name = 'late-3';
+		original.wrapper.after(clone);
+		await tick(10);
+		const copy = ed('late-3');
+		ok(copy && copy !== original, 'clone initialised');
+		eq(copy.getHTML(), '<b>Row</b>');
+		eq(copy.wrapper.querySelectorAll('.apb-richtext-toolbar').length, 1, 'no duplicated toolbar');
+		copy.setHTML('changed');
+		eq(original.getHTML(), '<b>Row</b>', 'original unaffected');
+	});
+
+	/* ---------------- Customisation ---------------- */
+
+	test('custom: config.buttons overrides label, icon and classes of a built-in button', () => {
+		const u = ed('custom-field').toolbar.querySelector('.apb-richtext-underline');
+		eq(u.getAttribute('aria-label'), 'Souligner');
+		ok(u.querySelector('.u-icon'), 'custom icon markup');
+		ok(u.classList.contains('u-custom'), 'custom class');
+		const b = ed('custom-field').toolbar.querySelector('.apb-richtext-bold');
+		eq(b.getAttribute('aria-label'), 'Bold', 'other buttons unchanged');
+	});
+
+	test('custom: a custom button runs its action and reports its state', async () => {
+		const e = ed('custom-field');
+		e.clear();
+		const btn = e.toolbar.querySelector('.apb-richtext-stamp');
+		ok(btn, 'custom button rendered with class apb-richtext-stamp');
+		eq(btn.getAttribute('aria-pressed'), 'false');
+		btn.click();
+		eq(e.getHTML(), '[stamp]');
+		eq(btn.getAttribute('aria-pressed'), 'true');
+	});
+
+	test('custom: defineButton() adds a button for editors built later', async () => {
+		APBRichText.defineButton('hello', { label: 'Say hello', action: (editor) => { document.execCommand('insertText', false, 'hello'); } });
+		$('dynamic-host').insertAdjacentHTML('beforeend', '<textarea class="apb-richtext" name="hello-field" apb-toolbar="hello"></textarea>');
+		await tick(10);
+		const e = ed('hello-field');
+		const btn = e.toolbar.querySelector('.apb-richtext-hello');
+		eq(btn.textContent, 'Say hello', 'label used as text when there is no icon');
+		btn.click();
+		eq(e.getHTML(), 'hello');
+		eq(e.exec('hello'), true, 'exec() runs custom buttons too');
+	});
+
+	test('custom: apb-counter-format formats the counter', () => {
+		const e = ed('custom-field');
+		e.setHTML('abc');
+		eq(e.counter.textContent, '3/10');
+		e.setHTML('abcdefghijkl');
+		eq(e.counter.textContent, '12/10 !');
+		e.clear();
+	});
+
+	test('custom: setCharLimit() and the apb-richtext-limit event', () => {
+		const e = ed('custom-field');
+		e.setHTML('abcdef');
+		const events = [];
+		const onLimit = (ev) => events.push(ev.detail.overLimit);
+		e.element.addEventListener('apb-richtext-limit', onLimit);
+		e.setCharLimit(3);
+		e.setCharLimit('none');
+		e.setCharLimit(10);
+		e.element.removeEventListener('apb-richtext-limit', onLimit);
+		eq(events.join(','), 'true,false', 'fired when the limit is crossed, both ways');
+		eq(e.element.getAttribute('apb-charlimit'), '10');
+		e.clear();
+	});
+
+	test('global: only APBRichText and the v1 functions are global', () => {
+		['config', 'observer', 'targetNode', 'mecount', 'attachEvents', 'createButton', 'detectPasteType'].forEach((name) => {
+			ok(!(name in window), name + ' leaked');
+		});
+		eq(typeof window.makeEditable, 'function');
+		eq(typeof window.disableSubmit, 'function');
+		eq(typeof window.enableSubmit, 'function');
+		eq(APBRichText.version, '2.0.0');
+	});
+
+	/* ---------------- Runner ---------------- */
+
+	async function run() {
+		const results = [];
+		for (const t of tests) {
+			try {
+				await t.fn();
+				results.push({ name: t.name, pass: true });
+			} catch (err) {
+				results.push({ name: t.name, pass: false, error: err.message });
+			}
+		}
+		const list = $('results');
+		results.forEach((r) => {
+			const li = document.createElement('li');
+			li.className = r.pass ? 'pass' : 'fail';
+			li.textContent = (r.pass ? '✓ ' : '✗ ') + r.name;
+			if (!r.pass) {
+				const pre = document.createElement('pre');
+				pre.textContent = r.error;
+				li.appendChild(pre);
+			}
+			list.appendChild(li);
+		});
+		const failed = results.filter((r) => !r.pass).length;
+		const summary = $('summary');
+		summary.textContent = failed ? failed + ' of ' + results.length + ' tests failed' : 'All ' + results.length + ' tests passed';
+		summary.className = failed ? 'fail' : 'pass';
+		window.__apbTestResults = { total: results.length, failed: failed, results: results };
+	}
+
+	window.addEventListener('load', () => setTimeout(run, 50));
+</script>
+</body>
+</html>

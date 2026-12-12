@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APB RichText: standard rich-text fields for every form</title>
+<meta name="description" content="APB RichText turns ordinary form fields into rich-text editors with one script tag and one class name, and submits the same clean HTML everywhere.">
+
+<script>
+	// The live editor loads the script from the repository, or from the CDN
+	// when this page is served on its own (GitHub Pages from /docs).
+	function apbLoadFromCdn() {
+		var s = document.createElement('script');
+		s.src = 'https://cdn.jsdelivr.net/gh/skgchaudhary/apb-richtext@main/src/apb-richtext/apb-richtext.js';
+		document.head.appendChild(s);
+	}
+</script>
+<script src="../src/apb-richtext/apb-richtext.js" onerror="apbLoadFromCdn()"></script>
+
+<style>
+	:root {
+		--ink: #101828; --ink-2: #344054; --muted: #475467; --faint: #667085;
+		--line: #eaecf0; --soft: #f9fafb; --accent: #2563eb; --accent-soft: #eff4ff;
+		--code-bg: #0f172a; --code-ink: #e2e8f0; --radius: 12px;
+		--mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	}
+	* { box-sizing: border-box; }
+	html { scroll-behavior: smooth; scroll-padding-top: 24px; }
+	body { margin: 0; font: 16px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: #fff; }
+	a { color: var(--accent); text-decoration: none; }
+	a:hover { text-decoration: underline; }
+	code { font: 0.86em var(--mono); background: #f2f4f7; padding: 0.1em 0.4em; border-radius: 5px; }
+	pre { margin: 14px 0 18px; padding: 16px 18px; background: var(--code-bg); color: var(--code-ink); border-radius: 10px; overflow-x: auto; font: 13.5px/1.6 var(--mono); position: relative; }
+	pre code { background: none; padding: 0; font: inherit; color: inherit; }
+	.copy { position: absolute; top: 8px; right: 8px; font: 12px system-ui, sans-serif; color: #cbd5e1; background: #1e293b; border: 1px solid #334155; border-radius: 6px; padding: 3px 9px; cursor: pointer; opacity: 0; transition: opacity .15s; }
+	pre:hover .copy, .copy:focus { opacity: 1; }
+	@media (hover: none) { .copy { opacity: 1; } }
+	@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+	/* Layout */
+	.layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); max-width: 1240px; margin: 0 auto; }
+	nav.side { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto; padding: 28px 20px 40px 24px; border-right: 1px solid var(--line); font-size: 14.5px; }
+	nav.side .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; color: var(--ink); margin-bottom: 22px; }
+	nav.side .brand span.logo { width: 30px; height: 30px; border-radius: 8px; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 15px; }
+	nav.side .group { margin: 18px 0 6px; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+	nav.side a { display: block; color: var(--ink-2); padding: 4px 10px; border-radius: 6px; }
+	nav.side a:hover { background: var(--soft); text-decoration: none; }
+	nav.side a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+	main { padding: 0 48px 96px; min-width: 0; }
+	section { padding-top: 40px; }
+	section + section { border-top: 1px solid var(--line); margin-top: 48px; }
+	h1 { font-size: 44px; line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 16px; }
+	h2 { font-size: 28px; letter-spacing: -0.01em; margin: 0 0 10px; }
+	h3 { font-size: 19px; margin: 32px 0 8px; }
+	p { margin: 0 0 14px; }
+	.lede { font-size: 19px; color: var(--muted); max-width: 720px; }
+	.section-lede { color: var(--muted); font-size: 17px; max-width: 760px; }
+
+	/* Hero */
+	.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 40px; align-items: center; padding-top: 56px; }
+	.eyebrow { display: inline-block; font-size: 13px; font-weight: 600; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 3px 12px; margin-bottom: 18px; }
+	.actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0 0; }
+	.btn { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; padding: 10px 18px; border-radius: 10px; border: 1px solid var(--line); color: var(--ink); background: #fff; }
+	.btn:hover { text-decoration: none; background: var(--soft); }
+	.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+	.btn.primary:hover { background: #1d4ed8; }
+	.facts { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 26px; color: var(--faint); font-size: 14px; }
+	.facts b { color: var(--ink); }
+
+	/* Figures */
+	figure { margin: 22px 0 26px; }
+	figure a { display: block; }
+	figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 8px 24px -12px rgba(16, 24, 40, .18); background: #fff; }
+	figcaption { margin-top: 10px; font-size: 14px; color: var(--faint); }
+	.hero figure { margin: 0; }
+	.two-figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+
+	/* Feature grid */
+	.features { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin-top: 22px; }
+	.feature { display: block; border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; color: inherit; background: #fff; }
+	.feature:hover { border-color: #c7d7fe; background: #fcfdff; text-decoration: none; }
+	.feature h4 { margin: 0 0 4px; font-size: 15.5px; }
+	.feature p { margin: 0; font-size: 14.5px; color: var(--muted); }
+
+	/* Tables */
+	.table-wrap { overflow-x: auto; margin: 14px 0 20px; border: 1px solid var(--line); border-radius: 10px; }
+	table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+	th, td { text-align: left; vertical-align: top; padding: 9px 14px; border-bottom: 1px solid var(--line); }
+	th { background: var(--soft); font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+	tr:last-child td { border-bottom: 0; }
+	td code { white-space: nowrap; }
+
+	/* Callouts and lists */
+	.note { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 12px 16px; border-radius: 0 10px 10px 0; margin: 18px 0; font-size: 15px; }
+	.note.warn { border-color: #f79009; background: #fffaeb; }
+	ul.tight { padding-left: 1.2em; margin: 0 0 16px; }
+	ul.tight li { margin: 3px 0; }
+
+	/* Playground */
+	.playground { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; background: var(--soft); margin-top: 18px; }
+	.playground .apb-richtext { min-height: 170px; }
+	.playground pre { margin: 0; height: 100%; min-height: 200px; white-space: pre-wrap; word-break: break-word; }
+	.playground .label { font-size: 13px; font-weight: 600; color: var(--ink-2); margin-bottom: 6px; }
+
+	@media (max-width: 980px) {
+		.layout { grid-template-columns: 1fr; }
+		nav.side { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 16px 20px; }
+		nav.side .links { display: flex; flex-wrap: wrap; gap: 2px; }
+		nav.side .group { display: none; }
+		main { padding: 0 20px 64px; }
+		.hero, .playground, .two-figs { grid-template-columns: 1fr; }
+		h1 { font-size: 34px; }
+	}
+</style>
+</head>
+<body>
+
+<div class="layout">
+
+<nav class="side" aria-label="Documentation">
+	<a class="brand" href="#top"><span class="logo">A</span> APB RichText</a>
+	<div class="links">
+		<div class="group">Start</div>
+		<a href="#top">Overview</a>
+		<a href="#quick-start">Quick start</a>
+		<a href="#features">Features</a>
+		<div class="group">Using it</div>
+		<a href="#toolbar">Toolbar and keyboard</a>
+		<a href="#forms">Form integration</a>
+		<a href="#limit">Character limit</a>
+		<a href="#submit">Submit control</a>
+		<a href="#paste">Paste cleaning</a>
+		<a href="#paste-function">Custom paste function</a>
+		<div class="group">Customising</div>
+		<a href="#attributes">Attributes</a>
+		<a href="#config">Global configuration</a>
+		<a href="#styling">Styling and themes</a>
+		<a href="#buttons">Button labels and icons</a>
+		<a href="#custom-buttons">Custom buttons</a>
+		<a href="#counter">Counter text</a>
+		<div class="group">Reference</div>
+		<a href="#api">JavaScript API</a>
+		<a href="#events">Events</a>
+		<a href="#markup">Generated markup</a>
+		<a href="#php">Server side (PHP)</a>
+		<a href="#accessibility">Accessibility and security</a>
+		<a href="#upgrading">Upgrading from v1</a>
+	</div>
+</nav>
+
+<main>
+
+<!-- ============================== Overview ============================== -->
+<section id="top" class="hero">
+	<div>
+		<span class="eyebrow">Version 2.0 · MIT License</span>
+		<h1>Standard rich-text fields for every form</h1>
+		<p class="lede">APB RichText turns an ordinary <code>&lt;textarea&gt;</code> into a rich-text editor with one script tag and one class name. Every application gets the same toolbar, the same character-limit behaviour, and the same small set of clean HTML tags, whatever the content was pasted from.</p>
+		<div class="actions">
+			<a class="btn primary" href="#quick-start">Get started</a>
+			<a class="btn" href="#try-it">Try it live</a>
+			<a class="btn" href="https://github.com/skgchaudhary/apb-richtext">GitHub</a>
+		</div>
+		<div class="facts">
+			<span><b>0</b> dependencies</span>
+			<span><b>1</b> file, no build step</span>
+			<span><b>44</b> browser tests</span>
+			<span>PHP cleaner included</span>
+		</div>
+	</div>
+	<figure>
+		<a href="screenshots/editor.png"><img src="screenshots/editor.png" alt="An APB RichText editor with toolbar, formatted text, lists and a character counter"></a>
+	</figure>
+</section>
+
+<section id="why">
+	<h2>Why one standard editor</h2>
+	<p class="section-lede">When every team writes its own rich-text field, each one handles pasting, limits, empty values and submission differently, and the database ends up with HTML in a dozen dialects. APB RichText fixes the contract between the browser and the server:</p>
+	<ul class="tight">
+		<li><b>One markup convention.</b> A field is a <code>&lt;textarea class="apb-richtext" name="…"&gt;</code>. Options are HTML attributes, so server templates (PHP, Blade, Twig, Razor…) configure editors without any JavaScript.</li>
+		<li><b>One submitted format.</b> The value posted under the field's name always uses the same allowlist: paragraphs, line breaks, bold, italic, underline, strikethrough, lists, indentation and safe links. An empty editor posts an empty string.</li>
+		<li><b>One behaviour.</b> The same counting rules, the same over-limit handling, the same paste cleaning and the same keyboard support in every application.</li>
+		<li><b>One server check.</b> <code>apb_richtext_clean()</code> enforces the same allowlist in PHP.</li>
+	</ul>
+</section>
+
+<!-- ============================== Quick start ============================== -->
+<section id="quick-start">
+	<h2>Quick start</h2>
+	<p class="section-lede">Include the script, add the class, keep your form as it is.</p>
+<pre><code>&lt;script src="https://cdn.jsdelivr.net/gh/skgchaudhary/apb-richtext/src/apb-richtext/apb-richtext.js"&gt;&lt;/script&gt;
+
+&lt;form method="post"&gt;
+    &lt;label for="description"&gt;Description&lt;/label&gt;
+    &lt;textarea class="apb-richtext" id="description" name="description" apb-charlimit="500"&gt;&lt;/textarea&gt;
+
+    &lt;button type="submit" class="apb-submit"&gt;Save&lt;/button&gt;
+&lt;/form&gt;</code></pre>
+	<p>The textarea becomes an editor and its HTML is submitted as <code>description</code>, as if the textarea were still there. To host the file yourself, copy <code>src/apb-richtext/apb-richtext.js</code>; nothing else is needed: no icon font, no stylesheet, no build.</p>
+
+	<h3 id="try-it">Try it</h3>
+	<p>Type, use the toolbar, or paste something from Word, Google Docs or a web page. The right-hand panel shows exactly what the form would submit.</p>
+	<div class="playground">
+		<div>
+			<div class="label">Editor</div>
+			<textarea class="apb-richtext" id="playground" name="playground" apb-charlimit="400" apb-counter="remaining"
+				apb-toolbar="bold italic underline strikethrough | ul ol indent outdent | clear undo redo"
+				placeholder="Paste something from Word or Google Docs…">&lt;p&gt;Welcome to &lt;b&gt;APB RichText&lt;/b&gt;. Select some text and use the toolbar.&lt;/p&gt;</textarea>
+		</div>
+		<div>
+			<div class="label">Value of the hidden input <code>playground</code></div>
+			<pre id="playground-value"><code>(loading…)</code></pre>
+		</div>
+	</div>
+</section>
+
+<!-- ============================== Features ============================== -->
+<section id="features">
+	<h2>Features at a glance</h2>
+	<div class="features">
+		<a class="feature" href="#toolbar"><h4>Configurable toolbar</h4><p>Seven default buttons, four optional ones, separators and your own buttons. Pressed state follows the cursor.</p></a>
+		<a class="feature" href="#forms"><h4>Native form behaviour</h4><p>Hidden input with the field's own name, always in sync. <code>readonly</code>, <code>disabled</code>, <code>placeholder</code>, <code>maxlength</code>, labels and reset all work.</p></a>
+		<a class="feature" href="#limit"><h4>Character limit</h4><p>Per field, site-wide default or none. Live counter in three formats or your own words.</p></a>
+		<a class="feature" href="#submit"><h4>Submit control</h4><p>Submit buttons of the same form are disabled while content is too long, and only those.</p></a>
+		<a class="feature" href="#paste"><h4>Clean paste</h4><p>Word, Google Docs and web content reduced to clean HTML. Word lists become real lists; scripts and styles are removed.</p></a>
+		<a class="feature" href="#paste-function"><h4>Custom paste function</h4><p>Post-process every paste with your own function, told where the content came from.</p></a>
+		<a class="feature" href="#styling"><h4>Full styling control</h4><p>Classes for every part and every button (bold, italic, underline…), zero-specificity defaults, themes.</p></a>
+		<a class="feature" href="#custom-buttons"><h4>Custom buttons</h4><p>Relabel, re-icon and translate built-in buttons, or add buttons that run your code.</p></a>
+		<a class="feature" href="#forms-dynamic"><h4>Dynamic forms</h4><p>Editors inserted later, or rows cloned with <code>cloneNode()</code>, are initialised automatically.</p></a>
+		<a class="feature" href="#api"><h4>JavaScript API</h4><p><code>get()</code>, <code>setHTML()</code>, <code>exec()</code>, <code>getState()</code>, <code>setCharLimit()</code>, <code>setReadOnly()</code>…</p></a>
+		<a class="feature" href="#events"><h4>Events</h4><p><code>apb-richtext-change</code>, <code>apb-richtext-limit</code>, <code>apb-richtext-ready</code>, and native events on the hidden input.</p></a>
+		<a class="feature" href="#accessibility"><h4>Accessible and safe</h4><p>ARIA roles and states, no keyboard trap, allowlist cleaning on the client and in PHP.</p></a>
+	</div>
+</section>
+
+<!-- ============================== Toolbar ============================== -->
+<section id="toolbar">
+	<h2>Toolbar and keyboard</h2>
+	<p class="section-lede">Choose the buttons and their order with <code>apb-toolbar</code>. A <code>|</code> adds a separator; <code>none</code> removes the toolbar.</p>
+<pre><code>&lt;textarea class="apb-richtext" name="notes"
+    apb-toolbar="bold italic underline strikethrough | ul ol | clear undo redo"&gt;&lt;/textarea&gt;</code></pre>
+	<figure>
+		<a href="screenshots/toolbar-config.png"><img src="screenshots/toolbar-config.png" alt="A full toolbar with separators and custom buttons, a two-button toolbar, and an editor without a toolbar" loading="lazy"></a>
+		<figcaption>A full toolbar with separators and two custom buttons (link, date); a two-button toolbar; no toolbar. Bold and strikethrough show as pressed because the cursor is in formatted text.</figcaption>
+	</figure>
+
+	<div class="table-wrap"><table>
+		<thead><tr><th>Name</th><th>Aliases</th><th>Class</th><th>Default</th><th>Action</th></tr></thead>
+		<tbody>
+			<tr><td><code>bold</code></td><td><code>b</code></td><td><code>.apb-richtext-bold</code></td><td>yes</td><td>Bold</td></tr>
+			<tr><td><code>italic</code></td><td><code>i</code></td><td><code>.apb-richtext-italic</code></td><td>yes</td><td>Italic</td></tr>
+			<tr><td><code>underline</code></td><td><code>u</code></td><td><code>.apb-richtext-underline</code></td><td>yes</td><td>Underline</td></tr>
+			<tr><td><code>strikethrough</code></td><td><code>strike</code>, <code>s</code></td><td><code>.apb-richtext-strikethrough</code></td><td></td><td>Strikethrough</td></tr>
+			<tr><td><code>unorderedlist</code></td><td><code>ul</code>, <code>bullets</code></td><td><code>.apb-richtext-unorderedlist</code></td><td>yes</td><td>Bulleted list</td></tr>
+			<tr><td><code>orderedlist</code></td><td><code>ol</code>, <code>numbers</code></td><td><code>.apb-richtext-orderedlist</code></td><td>yes</td><td>Numbered list</td></tr>
+			<tr><td><code>indent</code></td><td></td><td><code>.apb-richtext-indent</code></td><td>yes</td><td>Increase indent, nest a list item</td></tr>
+			<tr><td><code>outdent</code></td><td></td><td><code>.apb-richtext-outdent</code></td><td>yes</td><td>Decrease indent</td></tr>
+			<tr><td><code>clear</code></td><td><code>removeformat</code></td><td><code>.apb-richtext-clear</code></td><td></td><td>Remove inline formatting</td></tr>
+			<tr><td><code>undo</code></td><td></td><td><code>.apb-richtext-undo</code></td><td></td><td>Undo</td></tr>
+			<tr><td><code>redo</code></td><td></td><td><code>.apb-richtext-redo</code></td><td></td><td>Redo</td></tr>
+			<tr><td><code>|</code></td><td></td><td><code>.apb-richtext-separator</code></td><td></td><td>Separator</td></tr>
+		</tbody>
+	</table></div>
+	<p>Every button is <code>type="button"</code> (it never submits the form), has an accessible label, a tooltip with its shortcut, and <code>data-apb-command="&lt;name&gt;"</code>. Buttons that reflect formatting carry <code>aria-pressed</code> and the class <code>apb-active</code>.</p>
+
+	<h3>Keyboard</h3>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Keys</th><th>Action</th></tr></thead>
+		<tbody>
+			<tr><td>Ctrl/⌘ + B, I, U</td><td>Bold, italic, underline (work with any toolbar)</td></tr>
+			<tr><td>Ctrl/⌘ + Z, Ctrl/⌘ + Y</td><td>Undo, redo</td></tr>
+			<tr><td>Tab, Shift + Tab</td><td>Indent, outdent (<code>apb-tab-indent="false"</code> keeps Tab for moving focus)</td></tr>
+			<tr><td>Esc, then Tab</td><td>Leave the editor: keyboard users are never trapped</td></tr>
+			<tr><td>Enter, Shift + Enter</td><td>New paragraph (<code>&lt;p&gt;</code>), line break (<code>&lt;br&gt;</code>)</td></tr>
+		</tbody>
+	</table></div>
+</section>
+
+<!-- ============================== Forms ============================== -->
+<section id="forms">
+	<h2>Form integration</h2>
+	<p class="section-lede">The editor behaves like the field it replaces. Its HTML is posted under the field's own name by an <code>&lt;input type="hidden"&gt;</code> that is updated on every change.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Source</th><th>Becomes</th></tr></thead>
+		<tbody>
+			<tr><td><code>name="description"</code></td><td>Hidden input <code>name="description"</code>. Names are kept whole: <code>product-description</code>, <code>items[]</code>. Without a name, the id is used.</td></tr>
+			<tr><td><code>id="description"</code></td><td>Hidden input <code>id="description"</code>; editor <code>id="edit-description"</code>; counter <code>id="edit-description-charcount"</code>. Repeated names get <code>-2</code>, <code>-3</code>… so ids stay unique.</td></tr>
+			<tr><td><code>apb-preset</code>, the textarea's content, or the element's HTML</td><td>Initial content, in that order of precedence, cleaned like a paste</td></tr>
+			<tr><td><code>&lt;label for="description"&gt;</code></td><td>Labels the editor and focuses it when clicked</td></tr>
+			<tr><td><code>placeholder</code> / <code>apb-placeholder</code></td><td>Placeholder shown while the editor is empty</td></tr>
+			<tr><td><code>maxlength</code></td><td>Character limit when <code>apb-charlimit</code> is absent</td></tr>
+			<tr><td><code>readonly</code></td><td>Read-only editor; the value is still submitted</td></tr>
+			<tr><td><code>disabled</code></td><td>Disabled editor; the value is not submitted</td></tr>
+			<tr><td><code>required</code></td><td><code>aria-required="true"</code> (validate on the server)</td></tr>
+			<tr><td><code>form="order-form"</code></td><td>Copied to the hidden input</td></tr>
+			<tr><td><code>class</code>, <code>style</code>, <code>data-*</code>, <code>aria-*</code>, <code>lang</code>, <code>dir</code>, <code>spellcheck</code>…</td><td>Copied to the editor</td></tr>
+		</tbody>
+	</table></div>
+	<ul class="tight">
+		<li>The hidden input fires a bubbling <code>input</code> event on every change and <code>change</code> when the editor loses focus, so validation libraries and framework bindings react as they would to a normal field.</li>
+		<li>An empty editor submits <code>""</code>, never <code>&lt;br&gt;</code> or <code>&lt;p&gt;&lt;br&gt;&lt;/p&gt;</code>.</li>
+		<li>Editors are synced once more in the form's <code>submit</code> event; <code>form.reset()</code> restores each editor's initial content.</li>
+	</ul>
+	<figure>
+		<a href="screenshots/readonly-disabled.png"><img src="screenshots/readonly-disabled.png" alt="A read-only editor and a disabled editor" loading="lazy"></a>
+		<figcaption>Read-only and disabled editors: the toolbar is disabled and the content cannot be edited.</figcaption>
+	</figure>
+
+	<h3 id="forms-dynamic">Dynamic forms and repeated rows</h3>
+	<p>Every <code>.apb-richtext</code> element added after load is initialised automatically, including elements inside inserted containers. A row duplicated with <code>cloneNode(true)</code> is rebuilt as a new, independent editor. To control timing yourself, set <code>autoInit: false</code> and call <code>APBRichText.init(container)</code>.</p>
+	<figure>
+		<a href="screenshots/form-dynamic.png"><img src="screenshots/form-dynamic.png" alt="Two item rows, the second added with a button, and the form data they submit" loading="lazy"></a>
+		<figcaption>Rows added with an "Add item" button. Both are submitted as <code>items[]</code>.</figcaption>
+	</figure>
+</section>
+
+<!-- ============================== Limit ============================== -->
+<section id="limit">
+	<h2>Character limit and counter</h2>
+	<p class="section-lede">The limit applies to the visible text, not the HTML markup. Each line break, whether a <code>&lt;br&gt;</code> or a new paragraph or list item, counts as one character.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Markup</th><th>Limit</th></tr></thead>
+		<tbody>
+			<tr><td><code>apb-charlimit="300"</code></td><td>300 characters</td></tr>
+			<tr><td><code>maxlength="300"</code></td><td>300 characters, when <code>apb-charlimit</code> is absent</td></tr>
+			<tr><td><code>apb-charlimit="none"</code> (or <code>0</code>, <code>off</code>)</td><td>No limit; the counter still counts</td></tr>
+			<tr><td>nothing</td><td><code>defaultCharLimit</code>: 1000 unless you configure it</td></tr>
+		</tbody>
+	</table></div>
+	<p>Over the limit the counter turns red, the editor gets <code>aria-invalid="true"</code>, the wrapper gets <code>.apb-richtext-over-limit</code>, the form's <code>.apb-submit</code> controls are disabled, and <code>apb-richtext-limit</code> fires. Change the limit at run time with <code>editor.setCharLimit(500)</code>.</p>
+	<figure>
+		<a href="screenshots/char-limit.png"><img src="screenshots/char-limit.png" alt="An editor 12 characters over its limit, with a red counter and a disabled Save button" loading="lazy"></a>
+		<figcaption>Twelve characters over a 60-character limit: red counter, red border, disabled submit button.</figcaption>
+	</figure>
+
+	<h3>Counter formats</h3>
+	<div class="table-wrap"><table>
+		<thead><tr><th><code>apb-counter</code></th><th>Shows</th></tr></thead>
+		<tbody>
+			<tr><td><code>full</code> (default)</td><td><code>245 remaining | text:55 | html:72</code>: remaining characters, text length and HTML length</td></tr>
+			<tr><td><code>remaining</code></td><td><code>245 characters remaining</code>, <code>12 characters over the limit</code></td></tr>
+			<tr><td><code>none</code></td><td>Nothing; the limit still applies</td></tr>
+		</tbody>
+	</table></div>
+	<p>For your own wording or language, see <a href="#counter">Counter text</a>.</p>
+	<figure>
+		<a href="screenshots/counter-formats.png"><img src="screenshots/counter-formats.png" alt="Three editors showing the full, remaining and custom counter formats" loading="lazy"></a>
+		<figcaption><code>full</code>, <code>remaining</code>, and a custom formatter that counts words.</figcaption>
+	</figure>
+</section>
+
+<!-- ============================== Submit ============================== -->
+<section id="submit">
+	<h2>Submit control</h2>
+	<p class="section-lede">Add <code>class="apb-submit"</code> to submit buttons, or any other control, that must wait until every editor is within its limit.</p>
+<pre><code>&lt;form&gt;
+    &lt;textarea class="apb-richtext" name="summary" apb-charlimit="60"&gt;&lt;/textarea&gt;
+    &lt;button type="submit" class="apb-submit"&gt;Save&lt;/button&gt;
+&lt;/form&gt;</code></pre>
+	<ul class="tight">
+		<li>A control <b>inside a form</b>, or linked to one with <code>form="…"</code>, is disabled while any enabled editor submitted with that form is over its limit. Editors in other forms do not affect it.</li>
+		<li>A control <b>outside any form</b> is disabled while any editor on the page is over its limit.</li>
+		<li>It is re-enabled when the content is back within the limit. Only controls APB RichText disabled are re-enabled (they carry <code>data-apb-disabled</code>); a button your application disabled stays disabled.</li>
+		<li>Disabled controls also get <code>aria-disabled="true"</code>. Disabled editors never block submission.</li>
+		<li>Every editor of the form is synced in the form's <code>submit</code> event, so the posted value is always current.</li>
+		<li>The v1 functions <code>disableSubmit()</code> and <code>enableSubmit()</code> still switch every <code>.apb-submit</code> control on the page.</li>
+	</ul>
+	<p>Show your own message with the <code>apb-richtext-limit</code> event, which fires when an editor goes over its limit or comes back within it:</p>
+<pre><code>document.addEventListener('apb-richtext-limit', function (e) {
+    document.getElementById('limit-message').hidden = !e.detail.overLimit;
+});</code></pre>
+	<div class="note warn">The limit is a convenience for users. Check lengths on the server as well.</div>
+</section>
+
+<!-- ============================== Paste ============================== -->
+<section id="paste">
+	<h2>Paste and drop cleaning</h2>
+	<p class="section-lede">Whatever is pasted or dropped is detected (<code>msword</code>, <code>googledocs</code>, <code>html</code> or <code>plaintext</code>), reduced to one allowlist of tags, passed to your <a href="#paste-function">custom function</a> if you have one, and inserted as a single undoable step.</p>
+	<figure>
+		<a href="screenshots/paste-word.png"><img src="screenshots/paste-word.png" alt="Word clipboard HTML on the left, the clean HTML of the hidden input on the right" loading="lazy"></a>
+		<figcaption>From Word: fonts, colours, classes and conditional comments are removed; the list paragraphs become a real <code>&lt;ul&gt;</code>.</figcaption>
+	</figure>
+	<div class="two-figs">
+		<figure>
+			<a href="screenshots/paste-gdocs.png"><img src="screenshots/paste-gdocs.png" alt="Google Docs content pasted and cleaned" loading="lazy"></a>
+			<figcaption>From Google Docs: CSS bold and italic become <code>&lt;b&gt;</code> and <code>&lt;i&gt;</code>; the normal-weight wrapper no longer makes the paste bold.</figcaption>
+		</figure>
+		<figure>
+			<a href="screenshots/paste-unsafe.png"><img src="screenshots/paste-unsafe.png" alt="Unsafe web HTML pasted and cleaned" loading="lazy"></a>
+			<figcaption>From a web page: script, event handlers, image, <code>javascript:</code> link and styles removed; the safe link is kept.</figcaption>
+		</figure>
+	</div>
+
+	<h3>The allowlist</h3>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Kept</th><th>Converted</th><th>Removed with content</th></tr></thead>
+		<tbody>
+			<tr>
+				<td><code>p</code> <code>div</code> <code>br</code><br><code>b</code> <code>strong</code> <code>i</code> <code>em</code> <code>u</code> <code>s</code> <code>strike</code> <code>del</code> <code>sub</code> <code>sup</code><br><code>ul</code> <code>ol</code>&nbsp;(start) <code>li</code> <code>blockquote</code><br><code>a</code>&nbsp;(href: http, https, mailto, tel, relative)</td>
+				<td>CSS bold, italic, underline, line-through, super/subscript → tags<br>Word list paragraphs → nested lists<br><code>h1</code>–<code>h6</code> → <code>&lt;p&gt;&lt;b&gt;</code><br>table rows, <code>section</code>, <code>pre</code>… → <code>&lt;div&gt;</code><br>other tags (<code>span</code>, <code>font</code>…) → unwrapped</td>
+				<td><code>script</code> <code>style</code> <code>iframe</code> <code>object</code> <code>embed</code> <code>svg</code> <code>template</code><br><code>img</code> <code>video</code> <code>audio</code> <code>canvas</code><br><code>input</code> <code>button</code> <code>select</code> <code>textarea</code> <code>hr</code><br>comments</td>
+			</tr>
+		</tbody>
+	</table></div>
+	<ul class="tight">
+		<li>All attributes are removed except <code>href</code> on links, <code>start</code> on numbered lists and <code>dir="rtl"</code>.</li>
+		<li>Plain text is escaped, and its line breaks become <code>&lt;br&gt;</code>: text such as <code>&lt;img onerror=…&gt;</code> copied from a chat appears as text and never runs.</li>
+		<li>Content dragged from another page or application is cleaned the same way; dropped files are ignored.</li>
+		<li>The value written to the hidden input is normalised by the same rules, so the stored HTML is consistent whatever the user did: a first line typed before Enter is wrapped in <code>&lt;p&gt;</code> like the others, and nested lists are valid HTML.</li>
+		<li><code>APBRichText.sanitize(html)</code> applies the same cleaning to any string.</li>
+	</ul>
+</section>
+
+<section id="paste-function">
+	<h2>Custom paste function</h2>
+	<p class="section-lede">Name a global function in <code>apb-on-paste-sanity</code> to post-process every paste and drop after the built-in cleaning. Dotted names such as <code>MyApp.paste.clean</code> work too.</p>
+<pre><code>&lt;textarea class="apb-richtext" name="article" apb-on-paste-sanity="removeLinks"&gt;&lt;/textarea&gt;
+
+&lt;script&gt;
+function removeLinks(html, element, pasteType) {
+    // pasteType: "msword", "googledocs", "html" or "plaintext"
+    return html.replace(/&lt;a\b[^&gt;]*&gt;/gi, '').replace(/&lt;\/a&gt;/gi, '');
+}
+&lt;/script&gt;</code></pre>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Parameter</th><th>Description</th></tr></thead>
+		<tbody>
+			<tr><td><code>html</code></td><td>The content after the built-in cleaning</td></tr>
+			<tr><td><code>element</code></td><td>The editor element (also <code>this</code>)</td></tr>
+			<tr><td><code>pasteType</code></td><td><code>msword</code>, <code>googledocs</code>, <code>html</code> or <code>plaintext</code></td></tr>
+		</tbody>
+	</table></div>
+	<p>Return the HTML to insert; return nothing to keep the built-in result. The returned HTML is cleaned again, so a callback cannot re-introduce unsafe markup, and errors are caught and logged.</p>
+	<figure>
+		<a href="screenshots/paste-function.png"><img src="screenshots/paste-function.png" alt="A paste processed by a custom function that removes links" loading="lazy"></a>
+		<figcaption>A function that removes links, with the arguments it received.</figcaption>
+	</figure>
+</section>
+
+<!-- ============================== Customising ============================== -->
+<section id="attributes">
+	<h2>Attributes</h2>
+	<p class="section-lede">Everything is configured on the field itself. Each attribute can also be written with a <code>data-</code> prefix (<code>data-apb-charlimit="300"</code>) for markup that must pass an HTML validator.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Attribute</th><th>Default</th><th>Description</th></tr></thead>
+		<tbody>
+			<tr><td><code>class="apb-richtext"</code></td><td>required</td><td>Marks the element to convert: <code>textarea</code>, <code>input</code>, <code>div</code>, <code>p</code>…</td></tr>
+			<tr><td><code>apb-preset</code></td><td></td><td>Initial HTML, before the field's own content</td></tr>
+			<tr><td><code>apb-charlimit</code></td><td><code>1000</code></td><td>Character limit, or <code>none</code></td></tr>
+			<tr><td><code>apb-counter</code></td><td><code>full</code></td><td><code>full</code>, <code>remaining</code> or <code>none</code></td></tr>
+			<tr><td><code>apb-counter-format</code></td><td></td><td>Global function that returns the counter text</td></tr>
+			<tr><td><code>apb-toolbar</code></td><td>7 buttons</td><td>Buttons and order, <code>|</code> separators, <code>none</code></td></tr>
+			<tr><td><code>apb-btn-format-class</code></td><td></td><td>Classes added to every toolbar button</td></tr>
+			<tr><td><code>apb-placeholder</code></td><td><code>placeholder</code></td><td>Placeholder text while empty</td></tr>
+			<tr><td><code>apb-on-paste-sanity</code></td><td></td><td>Global function that post-processes pasted HTML</td></tr>
+			<tr><td><code>apb-tab-indent</code></td><td><code>true</code></td><td><code>false</code> lets Tab move focus instead of indenting</td></tr>
+			<tr><td><code>id</code>, <code>name</code>, <code>form</code>, <code>placeholder</code>, <code>maxlength</code>, <code>readonly</code>, <code>disabled</code>, <code>required</code></td><td></td><td>Honoured as on a native field, see <a href="#forms">Form integration</a></td></tr>
+			<tr><td><code>class="apb-submit"</code></td><td></td><td>On submit controls, see <a href="#submit">Submit control</a></td></tr>
+		</tbody>
+	</table></div>
+</section>
+
+<section id="config">
+	<h2>Global configuration</h2>
+	<p class="section-lede">Set <code>window.APBRichTextConfig</code> before the script loads. The effective values are available as <code>APBRichText.config</code>.</p>
+<pre><code>&lt;script&gt;
+window.APBRichTextConfig = {
+    autoInit: true,          // false: call APBRichText.init() yourself
+    injectStyles: true,      // false: no built-in stylesheet
+    defaultCharLimit: 1000,  // for fields without apb-charlimit or maxlength; null for none
+    buttons: {},             // button overrides and custom buttons
+    formatCounter: null      // function (state, editor) returning the counter text
+};
+&lt;/script&gt;
+&lt;script src="apb-richtext.js"&gt;&lt;/script&gt;</code></pre>
+</section>
+
+<section id="styling">
+	<h2>Styling and themes</h2>
+	<p class="section-lede">The built-in stylesheet is inserted first in <code>&lt;head&gt;</code>. Toolbar buttons use exactly one class of specificity, which beats a page's global <code>button { … }</code> rules but loses to any class rule of yours. Everything else has zero specificity. You never need <code>!important</code>.</p>
+
+	<h3>Every button, or each button: bold, italic, underline…</h3>
+	<p><code>apb-btn-format-class</code> adds classes to every button of an editor, which is how you apply a design system's button classes. Each button also has its own class, so bold, italic, underline and the others can each look different:</p>
+<pre><code>&lt;textarea class="apb-richtext" name="a" apb-btn-format-class="btn btn-sm btn-outline-secondary"&gt;&lt;/textarea&gt;</code></pre>
+<pre><code>.apb-richtext-bold      { background: #2563eb; color: #fff; }
+.apb-richtext-italic    { background: #7c3aed; color: #fff; }
+.apb-richtext-underline { background: #0891b2; color: #fff; }
+.apb-richtext-unorderedlist, .apb-richtext-orderedlist { background: #059669; color: #fff; }
+.apb-richtext-indent, .apb-richtext-outdent            { background: #d97706; color: #fff; }
+
+/* pressed state, and any button by name */
+.apb-richtext-toolbar button[aria-pressed="true"] { outline: 2px solid #101828; }
+.apb-richtext-toolbar button[data-apb-command="bold"] { font-weight: 700; }</code></pre>
+	<figure>
+		<a href="screenshots/button-styling.png"><img src="screenshots/button-styling.png" alt="Left: pill-shaped buttons from apb-btn-format-class. Right: each button in its own colour" loading="lazy"></a>
+		<figcaption>Left: one class on every button. Right: a colour per button (italic is pressed); the editor area is restyled too.</figcaption>
+	</figure>
+
+	<h3>Generated classes</h3>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Selector</th><th>Element or state</th></tr></thead>
+		<tbody>
+			<tr><td><code>.apb-richtext-parent</code></td><td>Wrapper around toolbar, editor, counter and hidden input</td></tr>
+			<tr><td><code>.apb-richtext-toolbar</code></td><td>Toolbar</td></tr>
+			<tr><td><code>.apb-richtext-&lt;button&gt;</code>, <code>.apb-richtext-separator</code></td><td>Each button, each separator</td></tr>
+			<tr><td><code>.apb-richtext</code></td><td>Editable area</td></tr>
+			<tr><td><code>.apb-richtext-charcount</code></td><td>Counter</td></tr>
+			<tr><td><code>.apb-richtext-empty</code> (on the editor)</td><td>Empty; the placeholder is its <code>::before</code></td></tr>
+			<tr><td><code>.apb-richtext-over-limit</code> (on the wrapper)</td><td>Over the character limit</td></tr>
+			<tr><td><code>.apb-richtext-readonly</code>, <code>.apb-richtext-disabled</code> (on the wrapper)</td><td>Read-only, disabled</td></tr>
+			<tr><td><code>[aria-pressed="true"]</code>, <code>.apb-active</code> (on buttons)</td><td>Formatting active at the cursor</td></tr>
+			<tr><td><code>.apb-submit[data-apb-disabled]</code></td><td>Submit control disabled because of a limit</td></tr>
+		</tbody>
+	</table></div>
+
+	<h3>Themes and the placeholder</h3>
+<pre><code>.dark .apb-richtext-toolbar button { background: #1e293b; border-color: #334155; color: #cbd5e1; }
+.dark .apb-richtext-toolbar button[aria-pressed="true"] { background: #2563eb; color: #fff; }
+.dark .apb-richtext { background: #111a2e; border-color: #334155; color: #e2e8f0; }
+.dark .apb-richtext-charcount { color: #94a3b8; }
+.apb-richtext-empty::before { color: #64748b; }   /* placeholder */</code></pre>
+	<figure>
+		<a href="screenshots/theme-placeholder.png"><img src="screenshots/theme-placeholder.png" alt="A dark-themed editor showing its placeholder" loading="lazy"></a>
+		<figcaption>A dark theme built from the generated classes, with a placeholder and the <code>remaining</code> counter.</figcaption>
+	</figure>
+	<p>The source's <code>style</code> attribute is copied to the editor, so <code>style="min-height: 300px"</code> works as expected. Set <code>injectStyles: false</code> to drop the built-in stylesheet entirely.</p>
+</section>
+
+<section id="buttons">
+	<h2>Button labels and icons</h2>
+	<p class="section-lede"><code>APBRichTextConfig.buttons</code> changes any built-in button for every editor: its label (also its accessible name, useful for translation), its icon (any HTML), its tooltip and its classes.</p>
+<pre><code>window.APBRichTextConfig = {
+    buttons: {
+        bold:      { label: 'Gras',     icon: '&lt;b&gt;B&lt;/b&gt;', className: 'brand-btn' },
+        italic:    { label: 'Italique', icon: '&lt;i&gt;I&lt;/i&gt;', className: 'brand-btn' },
+        underline: { label: 'Souligné', icon: '&lt;u&gt;U&lt;/u&gt;', className: 'brand-btn', title: 'Souligner (Ctrl+U)' }
+    }
+};</code></pre>
+	<figure>
+		<a href="screenshots/button-overrides.png"><img src="screenshots/button-overrides.png" alt="Bold, italic and underline buttons with letter icons, French labels and brand colours, plus a custom Sign button" loading="lazy"></a>
+		<figcaption>Letter icons, French labels and brand colours on bold, italic and underline, plus a custom signature button.</figcaption>
+	</figure>
+</section>
+
+<section id="custom-buttons">
+	<h2>Custom buttons</h2>
+	<p class="section-lede">Define a button under a new name, then list the name in <code>apb-toolbar</code>. After the script has loaded, <code>APBRichText.defineButton(name, definition)</code> does the same for editors created afterwards.</p>
+<pre><code>window.APBRichTextConfig = {
+    buttons: {
+        signature: {
+            label: 'Insert signature',
+            icon: '&lt;span&gt;Sign&lt;/span&gt;',
+            action: function (editor) {
+                document.execCommand('insertHTML', false, '&lt;br&gt;Kind regards,&lt;br&gt;&lt;b&gt;Customer Service&lt;/b&gt;');
+            }
+        },
+        superscript: { label: 'Superscript', icon: 'x²', command: 'superscript', tracksState: true }
+    }
+};</code></pre>
+<pre><code>&lt;textarea class="apb-richtext" name="reply" apb-toolbar="bold italic | signature superscript"&gt;&lt;/textarea&gt;</code></pre>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Property</th><th>Description</th></tr></thead>
+		<tbody>
+			<tr><td><code>label</code></td><td>Accessible name and tooltip; shown as text when there is no icon</td></tr>
+			<tr><td><code>icon</code></td><td>HTML for the button: inline SVG, an <code>&lt;img&gt;</code>, a letter…</td></tr>
+			<tr><td><code>title</code></td><td>Tooltip (default: the label and shortcut)</td></tr>
+			<tr><td><code>className</code></td><td>Extra classes</td></tr>
+			<tr><td><code>action(editor, value)</code></td><td>Runs on click, with the selection in the editor; return <code>false</code> to report failure</td></tr>
+			<tr><td><code>command</code>, <code>value</code></td><td>A <code>document.execCommand()</code> command, used when there is no <code>action</code></td></tr>
+			<tr><td><code>isActive(editor)</code></td><td>Returns <code>true</code> when the button should show as pressed</td></tr>
+			<tr><td><code>tracksState</code></td><td><code>true</code> to show the pressed state of <code>command</code></td></tr>
+		</tbody>
+	</table></div>
+	<p>The button gets the class <code>apb-richtext-&lt;name&gt;</code>, and <code>editor.exec('&lt;name&gt;')</code> runs it from code. What custom buttons insert is normalised by the allowlist like everything else.</p>
+</section>
+
+<section id="counter">
+	<h2>Counter text</h2>
+	<p class="section-lede">Name a global function in <code>apb-counter-format</code> for one editor, or set <code>APBRichTextConfig.formatCounter</code> for all of them. It receives the <a href="#api">state</a> and the editor, and returns the text.</p>
+<pre><code>&lt;textarea class="apb-richtext" name="bio" apb-charlimit="200" apb-counter-format="frenchCounter"&gt;&lt;/textarea&gt;
+
+&lt;script&gt;
+function frenchCounter(state, editor) {
+    return state.overLimit
+        ? Math.abs(state.remaining) + ' caractères en trop'
+        : state.remaining + ' caractères restants';
+}
+&lt;/script&gt;</code></pre>
+	<p>To render a counter somewhere else entirely, set <code>apb-counter="none"</code> and listen for <a href="#events"><code>apb-richtext-change</code></a>.</p>
+</section>
+
+<!-- ============================== Reference ============================== -->
+<section id="api">
+	<h2>JavaScript API</h2>
+<pre><code>var editor = APBRichText.get('description');   // id, editor id, name, or any element of the editor
+
+editor.getHTML();                 // "&lt;p&gt;Hello &lt;b&gt;world&lt;/b&gt;&lt;/p&gt;"
+editor.setHTML('&lt;p&gt;New&lt;/p&gt;');     // cleaned, synced, fires change events
+editor.exec('bold');              // a button name, alias, custom button or execCommand command
+editor.setCharLimit(200).setReadOnly(true);
+editor.getState();                // { html, text, length, htmlLength, limit, remaining, overLimit, empty }</code></pre>
+	<div class="two-figs">
+		<div class="table-wrap"><table>
+			<thead><tr><th colspan="2"><code>APBRichText</code></th></tr></thead>
+			<tbody>
+				<tr><td><code>init(root?)</code></td><td>Initialise new editors; returns them</td></tr>
+				<tr><td><code>get(target)</code></td><td>Editor by id, name or element</td></tr>
+				<tr><td><code>getAll()</code></td><td>Every editor on the page</td></tr>
+				<tr><td><code>defineButton(name, def)</code></td><td>Add or change a button</td></tr>
+				<tr><td><code>sanitize(html)</code></td><td>Clean HTML with the allowlist</td></tr>
+				<tr><td><code>detectPasteType(html)</code></td><td>Source of clipboard HTML</td></tr>
+				<tr><td><code>config</code>, <code>buttons</code>, <code>events</code>, <code>version</code>, <code>Editor</code></td><td>Settings, names, class</td></tr>
+			</tbody>
+		</table></div>
+		<div class="table-wrap"><table>
+			<thead><tr><th colspan="2">Editor</th></tr></thead>
+			<tbody>
+				<tr><td><code>getHTML()</code>, <code>setHTML(html)</code>, <code>clear()</code></td><td>Content</td></tr>
+				<tr><td><code>getText()</code>, <code>getState()</code></td><td>Counted text, state</td></tr>
+				<tr><td><code>isEmpty()</code>, <code>isOverLimit()</code></td><td>Booleans</td></tr>
+				<tr><td><code>exec(name, value?)</code>, <code>focus()</code></td><td>Commands, focus</td></tr>
+				<tr><td><code>setCharLimit()</code>, <code>setReadOnly()</code>, <code>setDisabled()</code></td><td>Settings (chainable)</td></tr>
+				<tr><td><code>sync()</code></td><td>Re-read after editing the DOM yourself</td></tr>
+				<tr><td><code>element</code>, <code>input</code>, <code>toolbar</code>, <code>counter</code>, <code>wrapper</code>, <code>name</code>, <code>form</code>, <code>limit</code></td><td>Properties</td></tr>
+			</tbody>
+		</table></div>
+	</div>
+	<figure>
+		<a href="screenshots/events-api.png"><img src="screenshots/events-api.png" alt="An editor with API buttons and a log of change and limit events" loading="lazy"></a>
+		<figcaption>API calls and the resulting events: the limit was lowered to 10 with <code>setCharLimit()</code>, which fired <code>apb-richtext-limit</code>.</figcaption>
+	</figure>
+</section>
+
+<section id="events">
+	<h2>Events</h2>
+	<p class="section-lede">Editor events bubble, so one listener on <code>document</code> or on a form handles every editor. <code>event.detail</code> holds the state and the editor.</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th>Event</th><th>Target</th><th>When</th></tr></thead>
+		<tbody>
+			<tr><td><code>apb-richtext-ready</code></td><td>editor</td><td>An editor is created (<code>detail.editor</code>)</td></tr>
+			<tr><td><code>apb-richtext-change</code></td><td>editor</td><td>The content changes</td></tr>
+			<tr><td><code>apb-richtext-limit</code></td><td>editor</td><td>The content goes over the limit, or back within it</td></tr>
+			<tr><td><code>input</code></td><td>hidden input</td><td>The content changes</td></tr>
+			<tr><td><code>change</code></td><td>hidden input</td><td>The editor loses focus after a change</td></tr>
+		</tbody>
+	</table></div>
+<pre><code>document.addEventListener('apb-richtext-change', function (e) {
+    console.log(e.detail.editor.name, e.detail.length, e.detail.html);
+});</code></pre>
+</section>
+
+<section id="markup">
+	<h2>Generated markup</h2>
+<pre><code>&lt;div class="apb-richtext-parent"&gt;
+    &lt;div class="apb-richtext-toolbar" role="toolbar" aria-label="Text formatting" aria-controls="edit-description"&gt;
+        &lt;button type="button" class="apb-richtext-bold" data-apb-command="bold"
+                aria-label="Bold" aria-pressed="false" title="Bold (Ctrl+B)"&gt;&lt;svg …&gt;&lt;/button&gt;
+        …
+    &lt;/div&gt;
+    &lt;div class="apb-richtext" id="edit-description" contenteditable="true" role="textbox"
+         aria-multiline="true" aria-describedby="edit-description-charcount"&gt;…&lt;/div&gt;
+    &lt;span class="apb-richtext-charcount" id="edit-description-charcount"&gt;488 remaining | text:12 | html:19&lt;/span&gt;
+    &lt;input type="hidden" name="description" id="description" value="…"&gt;
+&lt;/div&gt;</code></pre>
+</section>
+
+<section id="php">
+	<h2>Server side (PHP)</h2>
+	<p class="section-lede">A request can be forged, so clean submitted HTML on the server too. <code>apb_richtext_clean()</code> applies the editor's allowlist in PHP (7.4+, <code>ext-dom</code>) and returns <code>""</code> when nothing visible remains.</p>
+<pre><code>require_once __DIR__ . '/apb-richtext/apb-richtext.php';
+
+$description = apb_richtext_clean($_POST['description'] ?? '');</code></pre>
+	<p><code>src/index.php</code> is a complete form that posts to itself and shows what the server received and what it keeps. Run it with Docker:</p>
+<pre><code>docker build -t apb-richtext .
+docker run --rm -p 8080:80 -v "$(pwd)/src:/var/www/html" apb-richtext</code></pre>
+	<figure>
+		<a href="screenshots/php-submit.png"><img src="screenshots/php-submit.png" alt="The PHP demo after a forged POST: the received HTML contains an image with onerror and a javascript link; the cleaned output does not" loading="lazy"></a>
+		<figcaption>A forged POST containing <code>onerror</code>, <code>onclick</code>, a <code>javascript:</code> link and a script, and what <code>apb_richtext_clean()</code> keeps.</figcaption>
+	</figure>
+</section>
+
+<section id="accessibility">
+	<h2>Accessibility and security</h2>
+	<h3>Accessibility</h3>
+	<ul class="tight">
+		<li>The editor is a <code>role="textbox"</code> with <code>aria-multiline</code>, labelled by its <code>&lt;label for&gt;</code>, described by its counter, and marked <code>aria-invalid</code>, <code>aria-readonly</code>, <code>aria-disabled</code> and <code>aria-required</code> as appropriate.</li>
+		<li>The toolbar is a <code>role="toolbar"</code>; buttons have labels, tooltips with shortcuts, and <code>aria-pressed</code>. Icons are hidden from screen readers.</li>
+		<li>Clicking a button keeps the selection. Keyboard users can reach the toolbar and press a button; the command applies to their last selection in the editor.</li>
+		<li>Tab indents, but Esc then Tab always moves on.</li>
+	</ul>
+	<h3>Security</h3>
+	<ul class="tight">
+		<li>Pasted, dropped and initial content, <code>setHTML()</code>, custom buttons and the submitted value all pass through an allowlist built on the browser's inert <code>DOMParser</code>, not regular expressions.</li>
+		<li>Plain text is escaped; links are limited to <code>http</code>, <code>https</code>, <code>mailto</code>, <code>tel</code> and relative URLs.</li>
+	</ul>
+	<div class="note warn"><b>Client-side cleaning is not a security boundary.</b> Clean and length-check submitted HTML on the server before storing or displaying it.</div>
+
+	<h3>Browser support</h3>
+	<p>Current Chrome, Edge, Firefox and Safari. No build step; ES2017. Formatting uses the browser's <code>document.execCommand()</code>, which is deprecated but supported by every major browser, and is called from one place so it can be replaced later. The automated tests in <code>tests/index.html</code> run in Chromium.</p>
+</section>
+
+<section id="upgrading">
+	<h2>Upgrading from v1</h2>
+	<p class="section-lede">Existing markup keeps working. Check these differences:</p>
+	<div class="table-wrap"><table>
+		<thead><tr><th>v1</th><th>v2</th></tr></thead>
+		<tbody>
+			<tr><td>The editor was a <code>&lt;p&gt;</code></td><td>A <code>&lt;div&gt;</code>; target <code>.apb-richtext</code> rather than <code>p.apb-richtext</code></td></tr>
+			<tr><td>Material Icons loaded from Google Fonts</td><td>Inline SVG icons, no external request; your own icons through <code>buttons</code></td></tr>
+			<tr><td>Inline default styles</td><td>A stylesheet any class rule overrides; your <code>style</code> attribute is still copied</td></tr>
+			<tr><td>Hyphenated names cut short; <code>&lt;p name&gt;</code> posted as <code>undefined</code></td><td>Names kept whole</td></tr>
+			<tr><td>Hidden input updated on key-up only</td><td>Updated on every change</td></tr>
+			<tr><td><code>&lt;p&gt;</code> editors without a limit had a limit of 0</td><td>The default limit (1000) applies</td></tr>
+			<tr><td>One editor over its limit disabled every form's submit button</td><td>Only its own form's</td></tr>
+			<tr><td>Images and raw plain text inserted as HTML</td><td>Images removed, plain text escaped</td></tr>
+			<tr><td>Global variables and functions</td><td>Only <code>APBRichText</code>, plus <code>makeEditable()</code>, <code>disableSubmit()</code>, <code>enableSubmit()</code></td></tr>
+		</tbody>
+	</table></div>
+	<p>The full list is in <a href="https://github.com/skgchaudhary/apb-richtext/blob/main/CHANGELOG.md">CHANGELOG.md</a>.</p>
+</section>
+
+</main>
+</div>
+
+<script>
+	// Hidden-input preview for the live editor.
+	function showPlaygroundValue(html) {
+		var out = document.getElementById('playground-value');
+		out.textContent = html === '' ? '""  (empty editor)' : html;
+	}
+	document.addEventListener('apb-richtext-ready', function (e) {
+		if (e.target.id === 'edit-playground') showPlaygroundValue(e.detail.editor.getHTML());
+	});
+	document.addEventListener('apb-richtext-change', function (e) {
+		if (e.target.id === 'edit-playground') showPlaygroundValue(e.detail.html);
+	});
+
+	// Copy buttons on code blocks.
+	document.querySelectorAll('pre > code').forEach(function (code) {
+		if (code.parentNode.id === 'playground-value') return;
+		var button = document.createElement('button');
+		button.type = 'button';
+		button.className = 'copy';
+		button.textContent = 'Copy';
+		button.addEventListener('click', function () {
+			navigator.clipboard.writeText(code.textContent).then(function () {
+				button.textContent = 'Copied';
+				setTimeout(function () { button.textContent = 'Copy'; }, 1500);
+			});
+		});
+		code.parentNode.appendChild(button);
+	});
+
+	// Highlight the section in view.
+	var links = Array.prototype.slice.call(document.querySelectorAll('nav.side .links a'));
+	var sections = Array.prototype.slice.call(document.querySelectorAll('main section[id]'));
+	var pending = false;
+	function highlight() {
+		pending = false;
+		var current = sections[0];
+		var line = window.innerHeight * 0.3;
+		sections.forEach(function (s) { if (s.getBoundingClientRect().top <= line) current = s; });
+		links.forEach(function (a) { a.classList.toggle('active', !!current && a.getAttribute('href') === '#' + current.id); });
+	}
+	function schedule() { if (!pending) { pending = true; requestAnimationFrame(highlight); } }
+	window.addEventListener('scroll', schedule, { passive: true });
+	window.addEventListener('resize', schedule);
+	highlight();
+</script>
+
+</body>
+</html>

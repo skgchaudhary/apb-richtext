@@ -1,75 +1,369 @@
 <!DOCTYPE html>
-
 <html lang="en">
 <head>
-
 <meta charset="UTF-8">
-<title>APB RichText Demo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APB RichText demo</title>
 
+<script>
+	// Optional global configuration. Must be set before the script loads.
+	window.APBRichTextConfig = {
+		buttons: {
+			// A custom button: inserts today's date.
+			date: {
+				label: 'Insert date',
+				icon: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14v10zM7 12h5v5H7z"/></svg>',
+				action: function (editor) {
+					document.execCommand('insertText', false, new Date().toLocaleDateString());
+				}
+			},
+			// A custom button that wraps a document.execCommand() command.
+			link: {
+				label: 'Insert link',
+				icon: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3.9 12a3.1 3.1 0 0 1 3.1-3.1h4V7H7a5 5 0 0 0 0 10h4v-1.9H7A3.1 3.1 0 0 1 3.9 12zM8 13h8v-2H8v2zm9-6h-4v1.9h4a3.1 3.1 0 0 1 0 6.2h-4V17h4a5 5 0 0 0 0-10z"/></svg>',
+				action: function (editor) {
+					var url = window.prompt('Link address', 'https://');
+					if (url) document.execCommand('createLink', false, url);
+				},
+				isActive: function (editor) {
+					var sel = window.getSelection();
+					var node = sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement);
+					return !!(node && node.closest('a'));
+				}
+			}
+		}
+	};
+</script>
 <script src="src/apb-richtext/apb-richtext.js"></script>
 
 <style>
+	:root { --ink: #101828; --muted: #475467; --line: #eaecf0; --bg: #f9fafb; --accent: #2563eb; }
+	* { box-sizing: border-box; }
+	body { margin: 0; font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+	header { padding: 32px 24px 8px; max-width: 1040px; margin: 0 auto; }
+	header h1 { margin: 0 0 4px; font-size: 28px; }
+	header p { margin: 0; color: var(--muted); }
+	main { max-width: 1040px; margin: 0 auto; padding: 16px 24px 64px; display: grid; gap: 20px; }
+	.card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px; }
+	.card h2 { margin: 0 0 4px; font-size: 18px; }
+	.card > p { margin: 0 0 14px; color: var(--muted); }
+	.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+	.grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+	label.field { display: block; font-weight: 600; font-size: 13px; margin: 0 0 6px; }
+	.hint { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+	pre.out { margin: 10px 0 0; padding: 10px 12px; background: #0f172a; color: #e2e8f0; border-radius: 8px; font: 12px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; word-break: break-word; min-height: 40px; max-height: 220px; overflow: auto; }
+	.btn { font: inherit; font-size: 14px; padding: 7px 14px; border-radius: 8px; border: 1px solid #d0d5dd; background: #fff; cursor: pointer; }
+	.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+	.btn:disabled { opacity: .5; cursor: not-allowed; }
+	.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+	code { font: 13px ui-monospace, SFMono-Regular, Consolas, monospace; background: #f2f4f7; padding: 1px 5px; border-radius: 4px; }
+	.apb-richtext { min-height: 110px; }
 
-body{
-    font-family: Arial, sans-serif;
-    max-width: 800px;
-    margin: 40px auto;
-}
+	/* --- Styling every button of one editor through apb-btn-format-class --- */
+	.pill-btn { border-radius: 999px; border-color: #c7d2fe; color: #3730a3; background: #eef2ff; }
+	.pill-btn:hover { background: #e0e7ff; }
+	.pill-btn[aria-pressed="true"] { background: #4338ca; border-color: #4338ca; color: #fff; }
 
-.apb-richtext{
-    min-height:120px;
-}
+	/* --- Styling individual buttons (bold, italic, underline...) of one editor --- */
+	#styled-individual .apb-richtext-toolbar button { border: 0; color: #fff; }
+	#styled-individual .apb-richtext-bold { background: #2563eb; }
+	#styled-individual .apb-richtext-italic { background: #7c3aed; }
+	#styled-individual .apb-richtext-underline { background: #0891b2; }
+	#styled-individual .apb-richtext-unorderedlist,
+	#styled-individual .apb-richtext-orderedlist { background: #059669; }
+	#styled-individual .apb-richtext-indent,
+	#styled-individual .apb-richtext-outdent { background: #d97706; }
+	#styled-individual .apb-richtext-toolbar button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #fff, 0 0 0 2px #101828; }
+	#styled-individual .apb-richtext { border: 2px dashed #94a3b8; border-radius: 10px; background: #f8fafc; }
 
-.apb-richtext-toolbar button{
-    cursor:pointer;
-}
+	/* --- A dark theme built only from the generated classes --- */
+	.dark-theme { background: #0b1220; border-radius: 12px; padding: 14px; }
+	.dark-theme .apb-richtext-toolbar button { background: #1e293b; border-color: #334155; color: #cbd5e1; }
+	.dark-theme .apb-richtext-toolbar button:hover { background: #273449; }
+	.dark-theme .apb-richtext-toolbar button[aria-pressed="true"] { background: #2563eb; border-color: #2563eb; color: #fff; }
+	.dark-theme .apb-richtext-separator { background: #334155; }
+	.dark-theme .apb-richtext { background: #111a2e; border-color: #334155; color: #e2e8f0; }
+	.dark-theme .apb-richtext-charcount { color: #94a3b8; }
+	.dark-theme .apb-richtext-empty::before { color: #64748b; }
 
-.apb-submit{
-    margin-top:15px;
-    padding:8px 14px;
-}
-
+	#event-log { height: 170px; }
 </style>
-
 </head>
-
 <body>
 
-<h1>APB RichText Demo</h1>
+<header>
+	<h1>APB RichText demo</h1>
+	<p>Every feature of the editor, live. Open the developer tools to inspect the generated markup and hidden inputs.</p>
+</header>
 
-<p>
-This demo shows the rich text editor with custom paste sanitization.
-</p>
+<main>
 
-<form>
+	<!-- 1. Default editor -->
+	<section class="card" id="demo-default">
+		<h2>Default editor</h2>
+		<p>A <code>&lt;textarea class="apb-richtext"&gt;</code> becomes an editor with a toolbar, a character counter and a hidden input of the same name.</p>
+		<label class="field" for="description">Product description</label>
+		<textarea class="apb-richtext" id="description" name="description" apb-charlimit="500">&lt;p&gt;Our &lt;b&gt;express parcel&lt;/b&gt; service delivers &lt;i&gt;next business day&lt;/i&gt; to &lt;u&gt;over 220 countries&lt;/u&gt;.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Door-to-door tracking&lt;/li&gt;&lt;li&gt;Proof of delivery&lt;/li&gt;&lt;/ul&gt;&lt;ol&gt;&lt;li&gt;Book online&lt;/li&gt;&lt;li&gt;Print the label&lt;/li&gt;&lt;/ol&gt;</textarea>
+	</section>
 
-<p
- class="apb-richtext"
- name="description"
- apb-charlimit="500"
- apb-on-paste-sanity="cleanPaste">
-</p>
+	<!-- 2. Character limit and submit control -->
+	<section class="card" id="demo-limit">
+		<h2>Character limit and submit control</h2>
+		<p>Over the limit, the counter turns red, the editor is marked invalid, and every <code>.apb-submit</code> control of the same form is disabled.</p>
+		<form id="limit-form" onsubmit="return false">
+			<label class="field" for="summary">Summary (max 60 characters)</label>
+			<textarea class="apb-richtext" id="summary" name="summary" apb-charlimit="60" apb-preset="This summary is deliberately written to be longer than sixty characters."></textarea>
+			<div class="row"><button type="submit" class="btn btn-primary apb-submit">Save summary</button><span class="hint">Delete a few words to re-enable the button.</span></div>
+		</form>
+	</section>
 
-<button class="apb-submit">
-Submit
-</button>
+	<!-- 3. Counter styles -->
+	<section class="card" id="demo-counter">
+		<h2>Counter formats</h2>
+		<p>Choose with <code>apb-counter</code>, or format it yourself with <code>apb-counter-format</code>.</p>
+		<div class="grid-3">
+			<div>
+				<label class="field">apb-counter="full" (default)</label>
+				<textarea class="apb-richtext" name="counter-full" apb-charlimit="120" apb-toolbar="bold italic underline" apb-preset="Shows remaining, text and HTML length."></textarea>
+			</div>
+			<div>
+				<label class="field">apb-counter="remaining"</label>
+				<textarea class="apb-richtext" name="counter-remaining" apb-charlimit="120" apb-counter="remaining" apb-toolbar="bold italic underline" apb-preset="Shows a plain message."></textarea>
+			</div>
+			<div>
+				<label class="field">apb-counter-format="wordCounter"</label>
+				<textarea class="apb-richtext" name="counter-custom" apb-charlimit="120" apb-counter-format="wordCounter" apb-toolbar="bold italic underline" apb-preset="Your own function decides the text."></textarea>
+			</div>
+		</div>
+	</section>
 
-</form>
+	<!-- 4. Toolbar configuration -->
+	<section class="card" id="demo-toolbar">
+		<h2>Toolbar configuration</h2>
+		<p>Pick and order buttons with <code>apb-toolbar</code>; <code>|</code> adds a separator. Strikethrough, clear formatting, undo and redo are available on request, and you can add your own buttons.</p>
+		<label class="field">apb-toolbar="bold italic underline strikethrough | ul ol indent outdent | link date | clear undo redo"</label>
+		<textarea class="apb-richtext" name="toolbar-full" apb-toolbar="bold italic underline strikethrough | ul ol indent outdent | link date | clear undo redo" apb-placeholder="Try the date button, or select text and add a link…"></textarea>
+		<div class="grid-2" style="margin-top:16px">
+			<div>
+				<label class="field">apb-toolbar="bold italic"</label>
+				<textarea class="apb-richtext" name="toolbar-min" apb-toolbar="bold italic" apb-counter="none" apb-preset="Only two buttons, no counter."></textarea>
+			</div>
+			<div>
+				<label class="field">apb-toolbar="none"</label>
+				<textarea class="apb-richtext" name="toolbar-none" apb-toolbar="none" apb-counter="none" apb-preset="No toolbar: keyboard shortcuts (Ctrl+B, Ctrl+I, Ctrl+U) still work."></textarea>
+			</div>
+		</div>
+	</section>
+
+	<!-- 5. Button styling -->
+	<section class="card" id="demo-styling">
+		<h2>Styling the buttons</h2>
+		<p>Add classes to every button with <code>apb-btn-format-class</code>, or style each button (bold, italic, underline…) through its own class.</p>
+		<div class="grid-2">
+			<div id="styled-all">
+				<label class="field">apb-btn-format-class="pill-btn"</label>
+				<textarea class="apb-richtext" name="styled-all" apb-btn-format-class="pill-btn" apb-counter="none" apb-preset="Every button gets the &lt;b&gt;pill-btn&lt;/b&gt; class."></textarea>
+			</div>
+			<div id="styled-individual">
+				<label class="field">.apb-richtext-bold, .apb-richtext-italic, .apb-richtext-underline …</label>
+				<textarea class="apb-richtext" name="styled-individual" apb-counter="none" apb-preset="Each button has its own &lt;i&gt;colour&lt;/i&gt;."></textarea>
+			</div>
+		</div>
+	</section>
+
+	<!-- 6. Theme -->
+	<section class="card" id="demo-theme">
+		<h2>Theming and placeholder</h2>
+		<p>The built-in styles have zero specificity, so a few rules on the generated classes are enough for a complete theme.</p>
+		<div class="dark-theme">
+			<textarea class="apb-richtext" name="dark" apb-toolbar="bold italic underline | ul ol | undo redo" apb-placeholder="Write a note for the courier…" apb-counter="remaining" apb-charlimit="280"></textarea>
+		</div>
+	</section>
+
+	<!-- 7. Paste cleaning -->
+	<section class="card" id="demo-paste">
+		<h2>Paste cleaning</h2>
+		<p>Content pasted from Word, Google Docs or a web page is reduced to clean, standard HTML. These buttons simulate a paste of real clipboard content.</p>
+		<textarea class="apb-richtext" id="paste-target" name="paste-target" apb-charlimit="none" apb-placeholder="Paste here, or use the buttons below"></textarea>
+		<div class="row">
+			<button type="button" class="btn" data-paste="word">Paste from Word</button>
+			<button type="button" class="btn" data-paste="gdocs">Paste from Google Docs</button>
+			<button type="button" class="btn" data-paste="web">Paste unsafe web HTML</button>
+			<button type="button" class="btn" data-paste="text">Paste plain text</button>
+		</div>
+		<div class="grid-2">
+			<div><p class="hint">Clipboard HTML</p><pre class="out" id="paste-raw"></pre></div>
+			<div><p class="hint">Value of the hidden input</p><pre class="out" id="paste-clean"></pre></div>
+		</div>
+	</section>
+
+	<!-- 8. Custom paste function -->
+	<section class="card" id="demo-paste-fn">
+		<h2>Custom paste function</h2>
+		<p><code>apb-on-paste-sanity="removeLinks"</code> calls your function after the built-in cleaning. Here it removes links and logs the paste source.</p>
+		<textarea class="apb-richtext" name="custom-paste" apb-on-paste-sanity="removeLinks" apb-charlimit="none" apb-placeholder="Use the button to paste HTML that contains a link"></textarea>
+		<div class="row"><button type="button" class="btn" id="paste-link">Paste HTML with a link</button></div>
+		<pre class="out" id="paste-fn-log"></pre>
+	</section>
+
+	<!-- 9. Read-only and disabled -->
+	<section class="card" id="demo-states">
+		<h2>Read-only and disabled</h2>
+		<p>The <code>readonly</code> and <code>disabled</code> attributes of the source field are honoured. A read-only value is still submitted; a disabled one is not.</p>
+		<div class="grid-2">
+			<div>
+				<label class="field">readonly</label>
+				<textarea class="apb-richtext" name="readonly-field" readonly apb-counter="none">&lt;b&gt;Approved&lt;/b&gt; by the operations team.</textarea>
+			</div>
+			<div>
+				<label class="field">disabled</label>
+				<textarea class="apb-richtext" name="disabled-field" disabled apb-counter="none">This field is not submitted.</textarea>
+			</div>
+		</div>
+	</section>
+
+	<!-- 10. Events and API -->
+	<section class="card" id="demo-api">
+		<h2>Events and JavaScript API</h2>
+		<p>Listen for <code>apb-richtext-change</code> and <code>apb-richtext-limit</code>, or drive the editor through <code>APBRichText.get()</code>.</p>
+		<textarea class="apb-richtext" id="api-field" name="api-field" apb-charlimit="40" apb-counter="remaining" apb-placeholder="Type here and watch the event log"></textarea>
+		<div class="row">
+			<button type="button" class="btn" data-api="set">setHTML()</button>
+			<button type="button" class="btn" data-api="bold">exec('bold')</button>
+			<button type="button" class="btn" data-api="limit">setCharLimit(10)</button>
+			<button type="button" class="btn" data-api="state">getState()</button>
+			<button type="button" class="btn" data-api="readonly">setReadOnly(toggle)</button>
+			<button type="button" class="btn" data-api="clear">clear()</button>
+		</div>
+		<pre class="out" id="event-log"></pre>
+	</section>
+
+	<!-- 11. Forms and dynamic rows -->
+	<section class="card" id="demo-form">
+		<h2>Forms, dynamic rows and reset</h2>
+		<p>Editors added later (AJAX, templates, cloned rows) are initialised automatically. <code>reset</code> restores the original content.</p>
+		<form id="shipment-form">
+			<div id="rows">
+				<div class="row-item">
+					<label class="field">Item 1</label>
+					<textarea class="apb-richtext" name="items[]" apb-charlimit="200" apb-toolbar="bold italic ul">&lt;b&gt;Box&lt;/b&gt; of printed manuals</textarea>
+				</div>
+			</div>
+			<div class="row">
+				<button type="button" class="btn" id="add-row">Add item</button>
+				<button type="reset" class="btn">Reset</button>
+				<button type="submit" class="btn btn-primary apb-submit">Show submitted data</button>
+			</div>
+		</form>
+		<pre class="out" id="form-out"></pre>
+	</section>
+
+</main>
 
 <script>
+	/* ---- Counter formatter used by apb-counter-format ---- */
+	function wordCounter(state) {
+		var words = state.text.trim() ? state.text.trim().split(/\s+/).length : 0;
+		return words + (words === 1 ? ' word' : ' words') + ' · ' + state.remaining + ' characters left';
+	}
 
-function cleanPaste(html,type){
+	/* ---- Custom paste function used by apb-on-paste-sanity ---- */
+	function removeLinks(html, element, pasteType) {
+		log('#paste-fn-log', 'removeLinks() called: pasteType = "' + pasteType + '", editor = #' + element.id + '\nreceived: ' + html);
+		return html.replace(/<a\b[^>]*>/gi, '').replace(/<\/a>/gi, '');
+	}
 
-    // remove images
-    html = html.replace(/<img[^>]*>/gi,"");
+	function log(selector, line) {
+		var out = document.querySelector(selector);
+		out.textContent = (line + '\n' + out.textContent).slice(0, 4000);
+	}
 
-    // remove links
-    html = html.replace(/<a[^>]*>/gi,"")
-               .replace(/<\/a>/gi,"");
+	function simulatePaste(editor, data) {
+		editor.focus();
+		var transfer = new DataTransfer();
+		Object.keys(data).forEach(function (type) { transfer.setData(type, data[type]); });
+		editor.element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true }));
+	}
 
-    return html;
-}
+	var SAMPLES = {
+		word: {
+			'text/html': '<html xmlns:o="urn:schemas-microsoft-com:office:office"><head><style>p.MsoNormal{margin:0}</style></head><body>\n<!--StartFragment-->\n<p class=MsoNormal style="margin-bottom:0cm"><b><span style="font-size:14.0pt;font-family:Calibri;color:#1F3864">Delivery checklist</span></b><o:p></o:p></p>\n<p class=MsoListParagraphCxSpFirst style="text-indent:-18.0pt;mso-list:l0 level1 lfo1"><![if !supportLists]><span style="font-family:Symbol">·<span style="font:7.0pt \'Times New Roman\'">&nbsp;&nbsp;</span></span><![endif]><span style="color:red">Weigh</span> the parcel<o:p></o:p></p>\n<p class=MsoListParagraphCxSpLast style="text-indent:-18.0pt;mso-list:l0 level1 lfo1"><span style="mso-list:Ignore">·<span>&nbsp;</span></span><i>Print</i> the label<o:p></o:p></p>\n<!--EndFragment--></body></html>',
+			'text/plain': 'Delivery checklist\nWeigh the parcel\nPrint the label'
+		},
+		gdocs: {
+			'text/html': '<meta charset="utf-8"><b style="font-weight:normal;" id="docs-internal-guid-7a1b2c3d-7fff-1234"><p dir="ltr" style="line-height:1.38;margin-top:0pt;margin-bottom:0pt;"><span style="font-size:11pt;font-family:Arial;color:#000000;font-weight:400;">Rates are </span><span style="font-size:11pt;font-family:Arial;font-weight:700;">confirmed</span><span style="font-size:11pt;font-family:Arial;font-weight:400;"> and </span><span style="font-size:11pt;font-family:Arial;font-style:italic;font-weight:400;">valid until Friday</span><span style="font-size:11pt;font-family:Arial;font-weight:400;">.</span></p></b>',
+			'text/plain': 'Rates are confirmed and valid until Friday.'
+		},
+		web: {
+			'text/html': '<div class="promo" style="background:yellow" onclick="steal()"><h2>Special offer</h2><img src="https://example.com/banner.png" onerror="alert(1)"><p>Save <span style="font-weight:bold">20%</span> today. <a href="javascript:alert(1)">Claim</a> or <a href="https://example.com/terms" target="_blank">read the terms</a>.</p><script>alert("xss")<\/script></div>',
+			'text/plain': 'Special offer\nSave 20% today. Claim or read the terms.'
+		},
+		text: {
+			'text/plain': 'Plain text is escaped: <b>not bold</b>\nand line breaks are kept.'
+		}
+	};
 
+	document.addEventListener('DOMContentLoaded', function () {
+		/* Paste simulation */
+		var pasteTarget = APBRichText.get('paste-target');
+		var cleanOut = document.getElementById('paste-clean');
+		pasteTarget.element.addEventListener('apb-richtext-change', function (e) { cleanOut.textContent = e.detail.html; });
+		document.querySelectorAll('[data-paste]').forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				var sample = SAMPLES[btn.getAttribute('data-paste')];
+				document.getElementById('paste-raw').textContent = sample['text/html'] || sample['text/plain'];
+				pasteTarget.clear();
+				simulatePaste(pasteTarget, sample);
+			});
+		});
+
+		/* Custom paste function */
+		document.getElementById('paste-link').addEventListener('click', function () {
+			var editor = APBRichText.get('custom-paste');
+			editor.clear();
+			simulatePaste(editor, {
+				'text/html': '<p>Track it on <a href="https://example.com/track">our tracking page</a> today.</p>',
+				'text/plain': 'Track it on our tracking page today.'
+			});
+			log('#paste-fn-log', 'inserted: ' + editor.getHTML());
+		});
+
+		/* Events and API */
+		var api = APBRichText.get('api-field');
+		api.element.addEventListener('apb-richtext-change', function (e) {
+			log('#event-log', 'apb-richtext-change  length=' + e.detail.length + '  html=' + e.detail.html);
+		});
+		api.element.addEventListener('apb-richtext-limit', function (e) {
+			log('#event-log', 'apb-richtext-limit   overLimit=' + e.detail.overLimit);
+		});
+		document.querySelectorAll('[data-api]').forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				switch (btn.getAttribute('data-api')) {
+					case 'set': api.setHTML('<p>Set with <b>setHTML()</b></p>'); break;
+					case 'bold': api.exec('bold'); break;
+					case 'limit': api.setCharLimit(api.limit === 10 ? 40 : 10); btn.textContent = 'setCharLimit(' + (api.limit === 10 ? 40 : 10) + ')'; break;
+					case 'state': log('#event-log', 'getState() ' + JSON.stringify(api.getState())); break;
+					case 'readonly': api.setReadOnly(!api.readOnly); break;
+					case 'clear': api.clear(); break;
+				}
+			});
+		});
+
+		/* Dynamic rows and form data */
+		var count = 1;
+		document.getElementById('add-row').addEventListener('click', function () {
+			count++;
+			document.getElementById('rows').insertAdjacentHTML('beforeend',
+				'<div class="row-item" style="margin-top:12px"><label class="field">Item ' + count + '</label>' +
+				'<textarea class="apb-richtext" name="items[]" apb-charlimit="200" apb-toolbar="bold italic ul"></textarea></div>');
+		});
+		document.getElementById('shipment-form').addEventListener('submit', function (e) {
+			e.preventDefault();
+			var lines = [];
+			new FormData(e.target).forEach(function (value, key) { lines.push(key + ' = ' + value); });
+			document.getElementById('form-out').textContent = lines.join('\n');
+		});
+	});
 </script>
 
 </body>
